@@ -1,0 +1,287 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+enum AdminStatus {
+  Active @map("active")
+
+  @@map("admin_status")
+}
+
+model Admin {
+  id           Int         @id @default(autoincrement())
+  firstname    String
+  lastname     String
+  email        String      @unique
+  profileImage String?     @map("profile_image")
+  status       AdminStatus @default(Active)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  meta         AdminMeta?
+
+  @@map("admin")
+}
+
+model AdminMeta {
+  passwordSalt String? @map("password_salt")
+  passwordHash String? @map("password_hash")
+  admin        Admin   @relation(fields: [adminId], references: [id])
+  adminId      Int     @unique() @map("admin_id")
+
+  @@map("admin_meta")
+}
+
+enum UserStatus {
+  Active  @map("active")
+  Blocked @map("blocked")
+
+  @@map("user_status")
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  firstname    String
+  lastname     String
+  username     String?       @unique
+  email        String        @unique
+  dialCode     String?       @map("dial_code")
+  mobile       String?       @unique
+  profileImage String?       @map("profile_image")
+  isVerified   Boolean       @default(false) @map("is_verified")
+  country      String?
+  status       UserStatus    @default(Active)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  meta         UserMeta?
+  settings     UserSetting[]
+  monitors     Monitor[]
+
+  @@map("user")
+}
+
+enum MonitorStatus {
+  PENDING @map("pending")
+  UP      @map("up")
+  DOWN    @map("down")
+
+  @@map("monitor_status")
+}
+
+enum CheckErrorType {
+  UNEXPECTED_STATUS @map("unexpected_status")
+  TIMEOUT           @map("timeout")
+  DNS_ERROR         @map("dns_error")
+  TLS_ERROR         @map("tls_error")
+  NETWORK_ERROR     @map("network_error")
+  BLOCKED_URL       @map("blocked_url")
+
+  @@map("check_error_type")
+}
+
+enum IncidentStatus {
+  OPEN     @map("open")
+  RESOLVED @map("resolved")
+
+  @@map("incident_status")
+}
+
+enum AnalysisStatus {
+  PENDING   @map("pending")
+  COMPLETED @map("completed")
+  FAILED    @map("failed")
+
+  @@map("analysis_status")
+}
+
+enum Severity {
+  LOW    @map("low")
+  MEDIUM @map("medium")
+  HIGH   @map("high")
+
+  @@map("severity")
+}
+
+model Monitor {
+  id                  Int            @id @default(autoincrement())
+  userId              Int            @map("user_id")
+  name                String
+  url                 String
+  method              String         @default("GET")
+  intervalSeconds     Int            @default(300) @map("interval_seconds")
+  timeoutMs           Int            @default(5000) @map("timeout_ms")
+  expectedStatusMin   Int            @default(200) @map("expected_status_min")
+  expectedStatusMax   Int            @default(299) @map("expected_status_max")
+  failureThreshold    Int            @default(3) @map("failure_threshold")
+  consecutiveFailures Int            @default(0) @map("consecutive_failures")
+  isActive            Boolean        @default(true) @map("is_active")
+  status              MonitorStatus  @default(PENDING)
+  lastCheckedAt       DateTime?      @map("last_checked_at")
+  nextCheckAt         DateTime       @map("next_check_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checks              MonitorCheck[]
+  incidents           Incident[]
+
+  @@index([userId])
+  @@index([isActive, nextCheckAt])
+  @@map("monitor")
+}
+
+model MonitorCheck {
+  id             Int             @id @default(autoincrement())
+  monitorId      Int             @map("monitor_id")
+  success        Boolean
+  statusCode     Int?            @map("status_code")
+  responseTimeMs Int?            @map("response_time_ms")
+  errorType      CheckErrorType? @map("error_type")
+  checkedAt      DateTime        @default(now()) @map("checked_at")
+  monitor        Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, checkedAt])
+  @@map("monitor_check")
+}
+
+model Incident {
+  id              Int                @id @default(autoincrement())
+  monitorId       Int                @map("monitor_id")
+  status          IncidentStatus     @default(OPEN)
+  startedAt       DateTime           @default(now()) @map("started_at")
+  resolvedAt      DateTime?          @map("resolved_at")
+  durationSeconds Int?               @map("duration_seconds")
+  failureCount    Int                @default(0) @map("failure_count")
+  lastErrorType   CheckErrorType?    @map("last_error_type")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  monitor         Monitor            @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  analyses        IncidentAnalysis[]
+
+  @@index([monitorId, status])
+  @@index([startedAt])
+  @@map("incident")
+}
+
+model IncidentAnalysis {
+  id                 Int            @id @default(autoincrement())
+  incidentId         Int            @map("incident_id")
+  status             AnalysisStatus @default(PENDING)
+  provider           String
+  model              String
+  summary            String?
+  severity           Severity?
+  possibleCauses     Json?          @map("possible_causes")
+  investigationSteps Json?          @map("investigation_steps")
+  errorMessage       String?        @map("error_message")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+  incident           Incident       @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
+  @@map("incident_analysis")
+}
+
+model UserMeta {
+  googleId     String? @unique @map("google_id")
+  passwordSalt String? @map("password_salt")
+  passwordHash String? @map("password_hash")
+  user         User    @relation(fields: [userId], references: [id])
+  userId       Int     @unique() @map("user_id")
+
+  @@map("user_meta")
+}
+
+enum OtpTransport {
+  Email  @map("email")
+  Mobile @map("mobile")
+
+  @@map("otp_transport")
+}
+
+model Otp {
+  code             String
+  attempt          Int          @default(1) @db.SmallInt
+  lastSentAt       DateTime     @default(now()) @map("last_sent_at")
+  retries          Int          @default(0) @db.SmallInt
+  transport        OtpTransport
+  target           String
+  lastCodeVerified Boolean      @default(false) @map("last_code_verified")
+  blocked          Boolean      @default(false)
+
+  @@unique([transport, target])
+  @@map("otp")
+}
+
+enum SettingType {
+  Binary       @map("binary")
+  MultiSelect  @map("multi_select")
+  SingleSelect @map("single_select")
+
+  @@map("setting_type")
+}
+
+enum SettingContext {
+  User   @map("user")
+  System @map("System")
+
+  @@map("setting_context")
+}
+
+model Setting {
+  id               Int             @id @default(autoincrement())
+  mappedTo         String          @map("mapped_to")
+  text             String          @default("")
+  description      String          @default("")
+  type             SettingType
+  context          SettingContext
+  default          Json
+  isDefinedOptions Boolean         @map("is_defined_options")
+  subSettings      Setting[]       @relation("SubSettings")
+  dependsOn        Setting?        @relation("SubSettings", fields: [parentId], references: [id])
+  parentId         Int?            @map("parent_id")
+  options          SettingOption[]
+  userSettings     UserSetting[]
+  systemSettings   SystemSetting[]
+
+  @@unique([context, mappedTo])
+  @@map("setting")
+}
+
+model SettingOption {
+  id        Int     @id @default(autoincrement())
+  text      String  @default("")
+  value     String
+  setting   Setting @relation(fields: [settingId], references: [id])
+  settingId Int     @map("setting_id")
+
+  @@unique([settingId, value])
+  @@map("setting_option")
+}
+
+model UserSetting {
+  selection Json
+  user      User    @relation(fields: [userId], references: [id])
+  userId    Int     @map("user_id")
+  setting   Setting @relation(fields: [settingId], references: [id])
+  settingId Int     @map("setting_id")
+
+  @@id([userId, settingId])
+  @@map("user_setting")
+}
+
+model SystemSetting {
+  selection Json
+  setting   Setting @relation(fields: [settingId], references: [id])
+  settingId Int     @map("setting_id")
+
+  @@id([settingId])
+  @@map("system_setting")
+}
