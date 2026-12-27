@@ -1,0 +1,60 @@
+import {
+  IsIn,
+  IsInt,
+  IsString,
+  IsUrl,
+  Length,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+
+// Optional means "may be omitted"; null is still rejected
+const Optional = () => ValidateIf((_, value) => value !== undefined);
+
+export class CreateMonitorDto {
+  @IsString()
+  @Length(1, 100)
+  name: string;
+
+  @IsUrl({
+    protocols: ['http', 'https'],
+    require_protocol: true,
+    require_tld: false,
+  })
+  url: string;
+
+  @Optional()
+  @IsIn(['GET', 'HEAD'])
+  method?: string;
+
+  @Optional()
+  @IsInt()
+  @Min(60)
+  @Max(86400)
+  intervalSeconds?: number;
+
+  @Optional()
+  @IsInt()
+  @Min(1000)
+  @Max(10000)
+  timeoutMs?: number;
+
+  @Optional()
+  @IsInt()
+  @Min(100)
+  @Max(599)
+  expectedStatusMin?: number;
+
+  @Optional()
+  @IsInt()
+  @Min(100)
+  @Max(599)
+  expectedStatusMax?: number;
+
+  @Optional()
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  failureThreshold?: number;
+}

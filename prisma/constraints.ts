@@ -16,13 +16,39 @@ async function main() {
   await prisma.$transaction(async (tx) => {
     const constraints: Prisma.Sql[] = [];
 
-    // Example
-    if (!options.table || options.table === 'example') {
-      // constraints.push(
-      //   Prisma.sql`ALTER TABLE example
-      //     ADD CONSTRAINT example_amount_check CHECK (amount >= 0)
-      //   ;`,
-      // );
+    if (!options.table || options.table === 'monitor') {
+      constraints.push(
+        Prisma.sql`ALTER TABLE "monitor"
+          ADD CONSTRAINT "monitor_method_check" CHECK ("method" IN ('GET', 'HEAD')),
+          ADD CONSTRAINT "monitor_interval_seconds_check" CHECK ("interval_seconds" BETWEEN 30 AND 86400),
+          ADD CONSTRAINT "monitor_timeout_ms_check" CHECK ("timeout_ms" BETWEEN 1000 AND 30000),
+          ADD CONSTRAINT "monitor_failure_threshold_check" CHECK ("failure_threshold" >= 1),
+          ADD CONSTRAINT "monitor_consecutive_failures_check" CHECK ("consecutive_failures" >= 0),
+          ADD CONSTRAINT "monitor_expected_status_min_check" CHECK ("expected_status_min" BETWEEN 100 AND 599),
+          ADD CONSTRAINT "monitor_expected_status_max_check" CHECK ("expected_status_max" BETWEEN 100 AND 599),
+          ADD CONSTRAINT "monitor_expected_status_range_check" CHECK ("expected_status_min" <= "expected_status_max");`,
+      );
+    }
+
+    if (!options.table || options.table === 'monitor_check') {
+      constraints.push(
+        Prisma.sql`ALTER TABLE "monitor_check"
+          ADD CONSTRAINT "monitor_check_status_code_check" CHECK ("status_code" IS NULL OR ("status_code" BETWEEN 100 AND 599)),
+          ADD CONSTRAINT "monitor_check_response_time_ms_check" CHECK ("response_time_ms" IS NULL OR "response_time_ms" >= 0);`,
+      );
+    }
+
+    if (!options.table || options.table === 'incident') {
+      constraints.push(
+        Prisma.sql`ALTER TABLE "incident"
+          ADD CONSTRAINT "incident_duration_seconds_check" CHECK ("duration_seconds" IS NULL OR "duration_seconds" >= 0),
+          ADD CONSTRAINT "incident_failure_count_check" CHECK ("failure_count" >= 0);`,
+      );
+      constraints.push(
+        Prisma.sql`CREATE UNIQUE INDEX IF NOT EXISTS "incident_one_open_per_monitor_idx"
+          ON "incident" ("monitor_id")
+          WHERE "status" = 'open';`,
+      );
     }
 
     await Promise.all(

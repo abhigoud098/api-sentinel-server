@@ -7,8 +7,9 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 enum AdminStatus {
@@ -125,6 +126,8 @@ model Monitor {
   isActive            Boolean        @default(true) @map("is_active")
   status              MonitorStatus  @default(PENDING)
   lastCheckedAt       DateTime?      @map("last_checked_at")
+  lastSuccessAt       DateTime?      @map("last_success_at")
+  lastFailureAt       DateTime?      @map("last_failure_at")
   nextCheckAt         DateTime       @map("next_check_at")
   createdAt           DateTime       @default(now()) @map("created_at")
   updatedAt           DateTime       @updatedAt @map("updated_at")
@@ -138,32 +141,36 @@ model Monitor {
 }
 
 model MonitorCheck {
-  id             Int             @id @default(autoincrement())
-  monitorId      Int             @map("monitor_id")
-  success        Boolean
-  statusCode     Int?            @map("status_code")
-  responseTimeMs Int?            @map("response_time_ms")
-  errorType      CheckErrorType? @map("error_type")
-  checkedAt      DateTime        @default(now()) @map("checked_at")
-  monitor        Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  id                Int             @id @default(autoincrement())
+  monitorId         Int             @map("monitor_id")
+  success           Boolean
+  statusCode        Int?            @map("status_code")
+  responseTimeMs    Int?            @map("response_time_ms")
+  errorType         CheckErrorType? @map("error_type")
+  errorMessage      String?         @map("error_message")
+  checkedAt         DateTime        @default(now()) @map("checked_at")
+  monitor           Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  resolvedIncidents Incident[]      @relation("ResolvedByCheck")
 
   @@index([monitorId, checkedAt])
   @@map("monitor_check")
 }
 
 model Incident {
-  id              Int                @id @default(autoincrement())
-  monitorId       Int                @map("monitor_id")
-  status          IncidentStatus     @default(OPEN)
-  startedAt       DateTime           @default(now()) @map("started_at")
-  resolvedAt      DateTime?          @map("resolved_at")
-  durationSeconds Int?               @map("duration_seconds")
-  failureCount    Int                @default(0) @map("failure_count")
-  lastErrorType   CheckErrorType?    @map("last_error_type")
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
-  monitor         Monitor            @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-  analyses        IncidentAnalysis[]
+  id                Int                @id @default(autoincrement())
+  monitorId         Int                @map("monitor_id")
+  status            IncidentStatus     @default(OPEN)
+  startedAt         DateTime           @default(now()) @map("started_at")
+  resolvedAt        DateTime?          @map("resolved_at")
+  resolvedByCheckId Int?               @unique @map("resolved_by_check_id")
+  durationSeconds   Int?               @map("duration_seconds")
+  failureCount      Int                @default(0) @map("failure_count")
+  lastErrorType     CheckErrorType?    @map("last_error_type")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  monitor           Monitor            @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  resolvedByCheck   MonitorCheck?      @relation("ResolvedByCheck", fields: [resolvedByCheckId], references: [id], onDelete: SetNull)
+  analyses          IncidentAnalysis[]
 
   @@index([monitorId, status])
   @@index([startedAt])
