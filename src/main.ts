@@ -88,11 +88,13 @@ async function bootstrap() {
     app.useStaticAssets(path.join(process.cwd(), 'static'));
 
     if (!utilsService.isProductionApp()) {
-      const docConfig = new DocumentBuilder()
+      const docConfigBuilder = new DocumentBuilder()
         .setTitle(appConfig.name || '')
-        .addServer(appConfig.serverUrl || '')
-        .addBearerAuth()
-        .build();
+        .addBearerAuth();
+      if (appConfig.serverUrl) {
+        docConfigBuilder.addServer(appConfig.serverUrl);
+      }
+      const docConfig = docConfigBuilder.build();
       const document = SwaggerModule.createDocument(app, docConfig);
       SwaggerModule.setup('api-spec', app, document, {
         customSiteTitle: `${appConfig.name || ''} OpenAPI Specification`.trim(),

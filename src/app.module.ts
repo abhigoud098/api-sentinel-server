@@ -14,6 +14,7 @@ import { PrismaModule } from './prisma';
 import { AuthModule } from './auth';
 import { RedisModule } from './redis';
 import { MonitorsModule } from './monitors';
+import { ChecksModule } from './checks';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { MonitorsModule } from './monitors';
     RedisModule,
     AuthModule,
     MonitorsModule,
+    ChecksModule,
   ],
   controllers: [AppController],
   providers: [

@@ -8,9 +8,12 @@ import {
 import { Monitor, MonitorStatus } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
-import { ListMonitorsDto } from './dto';
-import { HttpCheckResult, HttpCheckerService } from './http-checker.service';
-import { MonitorsService } from './monitors.service';
+import { ListMonitorsDto } from '../monitors/dto';
+import {
+  HttpCheckResult,
+  HttpCheckerService,
+} from '../http-checker/http-checker.service';
+import { MonitorsService } from '../monitors/monitors.service';
 
 const MANUAL_CHECK_COOLDOWN_SECONDS = 10;
 
@@ -44,67 +47,67 @@ export class ChecksService {
       );
     }
 
-    const result = await this.httpChecker.check({
-      url: monitor.url,
-      method: monitor.method,
-      timeoutMs: monitor.timeoutMs,
-      expectedStatusMin: monitor.expectedStatusMin,
-      expectedStatusMax: monitor.expectedStatusMax,
-    });
+    const record = await this.recordCheckResult(
+      monitor,
+      await this.httpChecker.check(monitor),
+    );
+    if (!record)
+      throw new ConflictException('Monitor changed during the check');
+    return record;
+  }
 
-    return this.recordCheckResult(monitor, result);
+  async runScheduledCheck(monitorId: number) {
+    const monitor = await this.prisma.monitor.findUnique({
+      where: { id: monitorId },
+    });
+    if (!monitor?.isActive) return;
+    await this.recordCheckResult(
+      monitor,
+      await this.httpChecker.check(monitor),
+    );
   }
 
   async recordCheckResult(monitor: Monitor, result: HttpCheckResult) {
     const now = new Date();
+    const { id, url, method, expectedStatusMin, expectedStatusMax } = monitor;
 
     return this.prisma.$transaction(async (tx) => {
-      const check = await tx.monitorCheck.create({
-        data: {
-          monitorId: monitor.id,
-          success: result.success,
-          statusCode: result.statusCode,
-          responseTimeMs: result.responseTimeMs,
-          errorType: result.errorType,
-          errorMessage: result.errorMessage,
-          checkedAt: now,
+      const { count } = await tx.monitor.updateMany({
+        where: {
+          id,
+          url,
+          method,
+          expectedStatusMin,
+          expectedStatusMax,
+          isActive: true,
         },
-      });
-
-      if (result.success) {
-        const updatedMonitor = await tx.monitor.update({
-          where: { id: monitor.id },
-          data: {
-            status: MonitorStatus.UP,
-            consecutiveFailures: 0,
-            lastCheckedAt: now,
-            lastSuccessAt: now,
-          },
-        });
-        return { check, monitor: updatedMonitor };
-      }
-
-      // Failure: increment consecutiveFailures atomically
-      let updatedMonitor = await tx.monitor.update({
-        where: { id: monitor.id },
         data: {
-          consecutiveFailures: { increment: 1 },
           lastCheckedAt: now,
-          lastFailureAt: now,
+          ...(result.success
+            ? {
+                status: MonitorStatus.UP,
+                consecutiveFailures: 0,
+                lastSuccessAt: now,
+              }
+            : { consecutiveFailures: { increment: 1 }, lastFailureAt: now }),
         },
       });
+      if (!count) return null;
 
-      if (
-        updatedMonitor.consecutiveFailures >= updatedMonitor.failureThreshold &&
-        updatedMonitor.status !== MonitorStatus.DOWN
-      ) {
-        updatedMonitor = await tx.monitor.update({
-          where: { id: monitor.id },
+      if (!result.success) {
+        await tx.monitor.updateMany({
+          where: { id, consecutiveFailures: { gte: monitor.failureThreshold } },
           data: { status: MonitorStatus.DOWN },
         });
       }
 
-      return { check, monitor: updatedMonitor };
+      const check = await tx.monitorCheck.create({
+        data: { monitorId: id, ...result, checkedAt: now },
+      });
+      return {
+        check,
+        monitor: await tx.monitor.findUniqueOrThrow({ where: { id } }),
+      };
     });
   }
 

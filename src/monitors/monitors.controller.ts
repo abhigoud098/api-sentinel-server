@@ -23,7 +23,6 @@ import {
   UserType,
 } from '@Common';
 import { CreateMonitorDto, ListMonitorsDto, UpdateMonitorDto } from './dto';
-import { ChecksService } from './checks.service';
 import { MonitorsService } from './monitors.service';
 
 @ApiTags('Monitors')
@@ -32,10 +31,7 @@ import { MonitorsService } from './monitors.service';
 @UseGuards(JwtAuthGuard, AccessGuard, RolesGuard)
 @Controller('monitors')
 export class MonitorsController extends BaseController {
-  constructor(
-    private readonly monitors: MonitorsService,
-    private readonly checks: ChecksService,
-  ) {
+  constructor(private readonly monitors: MonitorsService) {
     super();
   }
 
@@ -96,34 +92,5 @@ export class MonitorsController extends BaseController {
   ) {
     const ctx = this.getContext(req);
     return this.monitors.remove(ctx.user.id, id);
-  }
-
-  @Post(':id/check')
-  runManualCheck(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
-    const ctx = this.getContext(req);
-    return this.checks.runManualCheck(ctx.user.id, id);
-  }
-
-  @Get(':id/checks')
-  findAllChecks(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseIntPipe) id: number,
-    @Query() query: ListMonitorsDto,
-  ) {
-    const ctx = this.getContext(req);
-    return this.checks.findAllChecks(ctx.user.id, id, query);
-  }
-
-  @Get(':id/checks/:checkId')
-  findOneCheck(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseIntPipe) id: number,
-    @Param('checkId', ParseIntPipe) checkId: number,
-  ) {
-    const ctx = this.getContext(req);
-    return this.checks.findOneCheck(ctx.user.id, id, checkId);
   }
 }
