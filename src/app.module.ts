@@ -15,6 +15,7 @@ import { AuthModule } from './auth';
 import { RedisModule } from './redis';
 import { MonitorsModule } from './monitors';
 import { ChecksModule } from './checks';
+import { HealthModule } from './health';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ChecksModule } from './checks';
     AuthModule,
     MonitorsModule,
     ChecksModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [

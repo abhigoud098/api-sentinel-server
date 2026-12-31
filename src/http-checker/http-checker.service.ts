@@ -60,6 +60,16 @@ export class HttpCheckerService {
         Math.max(0, start + target.timeoutMs - Date.now()),
       );
       const statusCode = await this.sendRequest(safe, target.method, signal);
+      if (statusCode === null) {
+        return {
+          success: false,
+          statusCode: null,
+          responseTimeMs: Date.now() - start,
+          errorType: CheckErrorType.NETWORK_ERROR,
+          errorMessage: 'No valid HTTP status received',
+        };
+      }
+
       const success =
         statusCode >= target.expectedStatusMin &&
         statusCode <= target.expectedStatusMax;
@@ -84,7 +94,7 @@ export class HttpCheckerService {
     signal: AbortSignal,
   ) {
     const client = url.protocol === 'https:' ? https : http;
-    return new Promise<number>((resolve, reject) => {
+    return new Promise<number | null>((resolve, reject) => {
       const req = client.request(
         url,
         {
@@ -97,7 +107,15 @@ export class HttpCheckerService {
               : callback(null, address, family),
         },
         (res) => {
-          resolve(res.statusCode ?? 0);
+          const code = res.statusCode;
+          resolve(
+            code !== undefined &&
+              Number.isInteger(code) &&
+              code >= 100 &&
+              code <= 599
+              ? code
+              : null,
+          );
           res.destroy();
         },
       );

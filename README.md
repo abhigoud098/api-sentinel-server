@@ -19,50 +19,85 @@ _Note: Skip this section for docker based production deployment_
 $ npm install
 ```
 
-## Setup
+## Database setup
 
-Copy the contents of example.env to create .env in the root and update env variables to set server configuration to run.
+Use Node.js 24 and the installed Prisma 6.19.2 CLI. Copy `example.env` to
+`.env` if needed. Set `DATABASE_URL` and check the host, port and database
+name before running commands. For first-time setup, start PostgreSQL and
+create an empty local database. If tables already exist without Prisma
+migration history, review the baseline before deploying.
 
-First you need to run and initialize databases.
+For optional development containers, run `npm run dev:db` and wait for
+PostgreSQL to accept connections. From the host, use localhost and the
+published port. Inside Compose, use the service name and container port.
+Configure `REDIS_URI` for NestJS. Prisma migrations only need PostgreSQL.
 
-> For non docker environment
-
-`DATABASE_URL`, `REDIS_URI` in .env will be use to connect with databases, Please make sure you have correct connection uri here.
-
-```bash
-# development
-$ npm run db:init
-
-# production
-$ npm run db:migrate:deploy
-$ npm run db:seed
-```
-
-> For docker environment
-
-_Note: If you already have running required database containers then you can follow same setup as mentioned above for non docker environment._
-
-`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `REDIS_PORT`, `REDIS_PASSWORD` will be use to create database containers with authentication credential from .env, So make sure `DATABASE_URL` and `REDIS_URI` have exact same user, password and port for connection.
-
-To run production database containers you need to set `POSTGRES_DATA_VOLUME` and `REDIS_DATA_VOLUME` value to be set in .env file to mount the volume into host machine.
+After installing dependencies, run these commands from the project root.
+On Windows, use `npm.cmd` if PowerShell blocks the npm script.
 
 ```bash
-# development
-$ npm run dev:db
-$ npm run db:init
-
-# production
-$ npm run prod:db
-$ npm run db:migrate:deploy
-$ npm run db:seed
+npm run db:schema:validate
+npm run db:init
+npm run db:client:generate
+npm run db:migrate:status
 ```
 
-For convenience to switch between docker environment to local environment & testing, Please create host entry in your machine with following:-
+`db:init` runs `db:migrate:deploy`. It applies pending migrations in order,
+including the baseline and the SQL constraints. Repeating it skips applied
+migrations. It does not reset data or run seeds. Client generation updates
+the local TypeScript client and also runs during installation and builds.
 
+### Existing databases and deployments
+
+After pulling migrations, run `npm run db:migrate:deploy` and verify with
+`npm run db:migrate:status`. Regenerate the client when the Prisma model changes.
+Use `npm run db:studio` to open the database browser.
+
+Include every migration directory in version control. Run deploy once per
+release before starting the new application version. It applies existing
+migrations without creating new SQL or generating a client. Check the
+migration history of older environments before their first deployment.
+
+For production Compose databases, configure the persistent data volumes in
+`.env` before using `npm run prod:db`. The migration runner needs the
+Prisma CLI installed and a reachable database URL.
+
+### Creating migrations in development
+
+Use a development database with shadow database access. Edit
+`prisma/schema.prisma`, then create a draft with a descriptive name.
+
+```bash
+npm run db:schema:validate
+npm run db:migration:create -- --name describe_change
+# Review the new migration.sql before applying it.
+npm run db:migrate:dev
+npm run db:migrate:status
 ```
-127.0.0.1 postgres
-127.0.0.1 redis
+
+Both development commands skip seeding. The create-only command leaves the
+new draft unapplied. Development commands can detect drift and prompt for
+a reset. Stop and investigate any reset prompt on a database with data you
+need to keep. Use deploy for shared environments.
+
+Keep applied migrations immutable. Put PostgreSQL CHECK constraints and
+partial indexes in new migration SQL. Review the SQL before applying it.
+`prisma db push` bypasses migration history and cannot reproduce the custom
+SQL rules from the Prisma model alone. The historical `prisma/constraints.ts`
+duplicates migration names and uses obsolete limits. Never run it during setup.
+
+### Optional seed data
+
+Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD_SALT` and `ADMIN_PASSWORD_HASH`
+before seeding. Run one command explicitly if you need initial data.
+
+```bash
+npm run db:seed
+# Or run only the admin seed
+npm run db:seed:only -- admin
 ```
+
+The current admin seed skips a nonempty admin table.
 
 ## Run the server in docker container
 
@@ -97,46 +132,6 @@ $ npm run test:e2e
 
 # test coverage
 $ npm run test:cov
-```
-
-## Migrate/Sync Database Schema
-
-```bash
-# initialize database - push schema, add constraints & seed database
-$ npm run db:init
-
-# preview schema
-$ npm run db:studio
-
-# seed database
-$ npm run db:seed
-
-# seed specific seed file into the database
-$ npm run db:seed:only <name> # i.e. `npm run db:seed:only admin` to run prisma/seeds/admin.seed.ts
-
-# add constraints in schema (Note: Not required, If not using `db:schema:push` on staging or production env)
-$ npm run db:schema:constraints
-
-# add constraints for the specific table
-$ npm run db:schema:constraints:only <table name> # i.e. `npm run db:schema:constraints:only user` to add constraints into the user table
-
-# generate client with schema
-$ npm run db:client:generate
-
-# push schema changes to the database without migration
-$ npm run db:schema:push
-
-# generate migration for new changes
-$ npm run db:migration:create
-
-# generate migration for new changes & deploy
-$ npm run db:migrate:dev
-
-# reset database
-$ npm run db:migrate:reset
-
-# deploy all migrations
-$ npm run db:migrate:deploy
 ```
 
 ## API Documentation

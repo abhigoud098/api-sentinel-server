@@ -1,5 +1,9 @@
-// NOTE: No need to run this script,
-// If not using `db:schema:push` script on staging or production env
+/**
+ * @deprecated Historical reference only. Do not execute this script.
+ * Migration 20261230225639_add_monitor_and_incident_constraints owns these
+ * checks and the partial index. The limits below are obsolete and the names
+ * overlap. Use npm run db:migrate:deploy and put new rules in migrations.
+ */
 import 'dotenv/config';
 import { Command } from 'commander';
 import { Prisma, PrismaClient } from '../src/generated/prisma/client';

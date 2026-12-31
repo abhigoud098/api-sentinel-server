@@ -25,7 +25,7 @@ jobs:
           && source ~/.nvm/nvm.sh \
           && git checkout develop \
           && git pull \
-          && npm run db:schema:push \
+          && npm run db:migrate:deploy \
           && npm run prod \
           && exit"
 
