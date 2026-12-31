@@ -1,3 +1,6 @@
+import { RedisService } from '../../redis/redis.service';
+import { browserRequest, sessionKey } from '../browser-session';
+import { UnauthorizedException } from '@nestjs/common';
 import { URL } from 'node:url';
 import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -14,10 +17,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, JWT_AUTH) {
   private static readonly utilsService = new UtilsService(new ConfigService());
 
   constructor(
+    private readonly redis: RedisService,
     @Inject(jwtConfigFactory.KEY)
     config: ConfigType<typeof jwtConfigFactory>,
   ) {
     super({
+      passReqToCallback: true,
       jwtFromRequest: ExtractJwt.fromExtractors([
         JwtStrategy.fromCookie,
         ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -32,6 +37,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, JWT_AUTH) {
   }
 
   private static fromCookie(req: Request): string | null {
+    if (browserRequest(req)) return req.cookies?.authToken ?? null;
     if (req.headers.referer) {
       let authCookie: string | null = null;
 
@@ -59,8 +65,22 @@ export class JwtStrategy extends PassportStrategy(Strategy, JWT_AUTH) {
   }
 
   async validate(
-    payload: JwtPayload & { readonly iat: number; readonly exp: number },
+    req: Request,
+    payload: JwtPayload & {
+      sid?: string;
+      readonly iat: number;
+      readonly exp: number;
+    },
   ): Promise<AuthenticatedUser> {
+    if (payload.sid || browserRequest(req)) {
+      if (
+        !browserRequest(req) ||
+        !payload.sid ||
+        req.cookies.session !== payload.sid ||
+        !(await this.redis.client.exists(sessionKey(payload.sid)))
+      )
+        throw new UnauthorizedException();
+    }
     return {
       id: payload.sub,
       type: payload.type,

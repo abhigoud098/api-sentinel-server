@@ -1,3 +1,5 @@
+import { RedisModule } from '../redis/redis.module';
+import { BrowserSessions } from './browser-sessions.service';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigType } from '@nestjs/config';
@@ -11,6 +13,7 @@ import { OtpModule } from '../otp';
 
 @Module({
   imports: [
+    RedisModule,
     AdminModule,
     UsersModule,
     OtpModule,
@@ -23,7 +26,7 @@ import { OtpModule } from '../otp';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, LocalStrategy, GoogleStrategy],
+  providers: [BrowserSessions, AuthService, LocalStrategy, GoogleStrategy],
   exports: [AuthService],
 })
 export class AuthModule {}

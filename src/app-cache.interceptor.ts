@@ -8,6 +8,12 @@ export class AppCacheInterceptor extends CacheInterceptor {
     const hostType = context.getType();
     if (hostType === 'http') {
       const request = context.switchToHttp().getRequest();
+      if (
+        request.user ||
+        request.headers?.['x-sentinel-session'] ||
+        request.url.startsWith('/auth/')
+      )
+        return undefined;
       const { method, url, user } = request;
       if (method === 'GET' && /\/me(?:\/|$)/.test(url) && user) {
         return url.concat(`(me=${user.id})`);

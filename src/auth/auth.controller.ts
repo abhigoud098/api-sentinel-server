@@ -1,3 +1,5 @@
+import { BrowserSessions } from './browser-sessions.service';
+import { browserRequest } from '../common/browser-session';
 import {
   Req,
   Res,
@@ -49,6 +51,7 @@ import { OtpTransport } from '../generated/prisma/client';
 @Controller('auth')
 export class AuthController extends BaseController {
   constructor(
+    private readonly sessions: BrowserSessions,
     @Inject(appConfigFactory.KEY)
     private readonly appConfig: ConfigType<typeof appConfigFactory>,
     @Inject(authConfigFactory.KEY)
@@ -164,6 +167,7 @@ export class AuthController extends BaseController {
     }
 
     const { accessToken, expiresIn, type } = response as ValidAuthResponse;
+    if (browserRequest(res.req)) return this.sessions.start(res, accessToken);
     this.setAuthCookie(res, accessToken, type, expiresIn);
     return { accessToken, expiresIn, type };
   }
@@ -180,6 +184,7 @@ export class AuthController extends BaseController {
       req.user.id,
       req.user.type,
     );
+    if (browserRequest(res.req)) return this.sessions.start(res, accessToken);
     this.setAuthCookie(res, accessToken, type, expiresIn);
     return { accessToken, expiresIn, type };
   }
@@ -196,14 +201,32 @@ export class AuthController extends BaseController {
     @Req() req: Request & { user: ValidatedUser },
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { accessToken, expiresIn, type } = await this.authService.login(
+    const { accessToken } = await this.authService.login(
       req.user.id,
       req.user.type,
     );
-    this.setAuthCookie(res, accessToken, type, expiresIn);
+    await this.sessions.start(res, accessToken);
     return {
       url: this.appConfig.appWebUrl as string,
     };
+  }
+
+  @Get('session')
+  @UseGuards(JwtAuthGuard)
+  session(@Req() req: AuthenticatedRequest) {
+    return { type: req.user.type };
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Res({ passthrough: true }) res: Response) {
+    return this.sessions.refresh(res);
+  }
+
+  @Post('session/logout')
+  @HttpCode(200)
+  endSession(@Res({ passthrough: true }) res: Response) {
+    return this.sessions.end(res);
   }
 
   @ApiBearerAuth()
@@ -213,6 +236,7 @@ export class AuthController extends BaseController {
     @Req() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
+    if (browserRequest(res.req)) return this.sessions.end(res);
     const ctx = this.getContext(req);
     this.removeCookie(res, this.getAuthCookie(ctx.user.type));
     return { status: 'success' };

@@ -1,3 +1,4 @@
+import { RedisModule } from '../redis/redis.module';
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import * as configs from '@Config';
@@ -10,6 +11,7 @@ const providers = [StorageService, UtilsService, JwtStrategy];
 @Global()
 @Module({
   imports: [
+    RedisModule,
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,

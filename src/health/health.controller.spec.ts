@@ -3,6 +3,8 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppCacheInterceptor } from '../app-cache.interceptor';
+import { PrismaService } from '../prisma';
+import { RedisService } from '../redis';
 import { HealthModule } from './health.module';
 import { HealthService } from './health.service';
 
@@ -11,7 +13,12 @@ describe('GET /health', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [HealthModule, CacheModule.register({ ttl: 60000 })],
       providers: [{ provide: APP_INTERCEPTOR, useClass: AppCacheInterceptor }],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider(RedisService)
+      .useValue({})
+      .compile();
     const app = moduleRef.createNestApplication();
     const probe = jest.spyOn(app.get(HealthService), 'getLiveness');
     try {

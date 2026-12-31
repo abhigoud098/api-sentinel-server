@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import {
   Injectable,
+  Logger,
   OnApplicationShutdown,
   OnModuleInit,
 } from '@nestjs/common';
@@ -20,8 +21,8 @@ export class RedisService implements OnModuleInit, OnApplicationShutdown {
       lazyConnect: true,
     });
 
-    this.client.on('error', (err: Error) => {
-      throw err;
+    this.client.on('error', () => {
+      Logger.warn('Redis connection error', RedisService.name);
     });
 
     await this.client.connect();
