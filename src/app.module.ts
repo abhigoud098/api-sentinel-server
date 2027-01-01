@@ -14,6 +14,7 @@ import { PrismaModule } from './prisma';
 import { AuthModule } from './auth';
 import { RedisModule } from './redis';
 import { MonitorsModule } from './monitors';
+import { MonitoringModule } from './monitors/monitoring.module';
 import { ChecksModule } from './checks';
 import { HealthModule } from './health';
 
@@ -41,6 +42,7 @@ import { HealthModule } from './health';
     AuthModule,
     MonitorsModule,
     ChecksModule,
+    MonitoringModule,
     HealthModule,
   ],
   controllers: [AppController],
