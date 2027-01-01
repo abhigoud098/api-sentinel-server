@@ -3,7 +3,8 @@ import { ConfigType } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MulterModule } from '@nestjs/platform-express';
 import { ScheduleModule } from '@nestjs/schedule';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { RateLimitGuard } from './rate-limit.guard';
 import { CacheModule } from '@nestjs/cache-manager';
 import { CommonModule, StorageService, UtilsService } from '@Common';
 import { appConfigFactory } from '@Config';
@@ -47,6 +48,7 @@ import { HealthModule } from './health';
   ],
   controllers: [AppController],
   providers: [
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     {
       provide: APP_INTERCEPTOR,
       useFactory: (

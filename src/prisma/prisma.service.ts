@@ -39,7 +39,7 @@ export class PrismaService
       if (e.duration > 1000) {
         this.logger.warn({
           message: `Query took ${e.duration}ms duration`,
-          ...e,
+          durationMs: e.duration,
         });
       }
     });
