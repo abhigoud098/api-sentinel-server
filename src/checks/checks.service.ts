@@ -14,6 +14,7 @@ import {
   HttpCheckerService,
 } from '../http-checker/http-checker.service';
 import { MonitorsService } from '../monitors/monitors.service';
+import { IncidentsService } from '../incidents/incidents.service';
 
 const MANUAL_CHECK_COOLDOWN_SECONDS = 10;
 
@@ -24,6 +25,7 @@ export class ChecksService {
     private readonly monitorsService: MonitorsService,
     private readonly httpChecker: HttpCheckerService,
     private readonly redisService: RedisService,
+    private readonly incidentsService: IncidentsService,
   ) {}
 
   async runManualCheck(userId: number, monitorId: number) {
@@ -94,9 +96,14 @@ export class ChecksService {
       });
       if (!count) return null;
 
-      if (!result.success) {
-        await tx.monitor.updateMany({
-          where: { id, consecutiveFailures: { gte: monitor.failureThreshold } },
+      let updated = await tx.monitor.findUniqueOrThrow({ where: { id } });
+      if (
+        !result.success &&
+        updated.consecutiveFailures >= updated.failureThreshold &&
+        updated.status !== MonitorStatus.DOWN
+      ) {
+        updated = await tx.monitor.update({
+          where: { id },
           data: { status: MonitorStatus.DOWN },
         });
       }
@@ -104,10 +111,8 @@ export class ChecksService {
       const check = await tx.monitorCheck.create({
         data: { monitorId: id, ...result, checkedAt: now },
       });
-      return {
-        check,
-        monitor: await tx.monitor.findUniqueOrThrow({ where: { id } }),
-      };
+      await this.incidentsService.recordCheck(tx, updated, check);
+      return { check, monitor: updated };
     });
   }
 
