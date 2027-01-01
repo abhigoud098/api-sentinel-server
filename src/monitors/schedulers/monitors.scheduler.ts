@@ -25,23 +25,32 @@ export class MonitorsScheduler {
     });
 
     for (const { id, nextCheckAt, intervalSeconds } of due) {
+      const scheduledAt = new Date(now.getTime() + intervalSeconds * 1000);
       const { count } = await this.prisma.monitor.updateMany({
         where: { id, nextCheckAt, isActive: true },
-        data: { nextCheckAt: new Date(now.getTime() + intervalSeconds * 1000) },
+        data: { nextCheckAt: scheduledAt },
       });
       if (!count) continue;
 
-      await this.queue.add(
-        'check',
-        { monitorId: id },
-        {
-          jobId: `monitor-${id}`,
-          attempts: 3,
-          backoff: { type: 'exponential', delay: 2000 },
-          removeOnComplete: true,
-          removeOnFail: true,
-        },
-      );
+      try {
+        await this.queue.add(
+          'check',
+          { monitorId: id },
+          {
+            jobId: `monitor-${id}`,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 2000 },
+            removeOnComplete: true,
+            removeOnFail: true,
+          },
+        );
+      } catch (error) {
+        await this.prisma.monitor.updateMany({
+          where: { id, nextCheckAt: scheduledAt },
+          data: { nextCheckAt },
+        });
+        throw error;
+      }
     }
   }
 }
