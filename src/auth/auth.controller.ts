@@ -1,4 +1,5 @@
 import { BrowserSessions } from './browser-sessions.service';
+import { StrictRateLimit } from '../rate-limit.guard';
 import { browserRequest } from '../common/browser-session';
 import {
   Req,
@@ -114,6 +115,7 @@ export class AuthController extends BaseController {
   }
 
   @Post('send-code')
+  @StrictRateLimit()
   async sendCode(@Body() data: SendCodeRequestDto) {
     if (data.mobile && !data.country) {
       throw new BadRequestException();
@@ -139,6 +141,7 @@ export class AuthController extends BaseController {
   }
 
   @Post('register')
+  @StrictRateLimit()
   async register(
     @Res({ passthrough: true }) res: Response,
     @Body() data: RegisterUserRequestDto,
@@ -176,6 +179,7 @@ export class AuthController extends BaseController {
   @UseGuards(LocalAuthGuard)
   @HttpCode(200)
   @Post('login')
+  @StrictRateLimit()
   async login(
     @Req() req: Request & { user: ValidatedUser },
     @Res({ passthrough: true }) res: Response,
@@ -243,9 +247,12 @@ export class AuthController extends BaseController {
   }
 
   @Post('forgot-password')
+  @StrictRateLimit()
   @HttpCode(200)
   async forgotPassword(@Body() data: ForgotPasswordRequestDto) {
-    if (!data.email && !data.mobile) throw BadRequestException;
+    if (!data.email && !data.mobile) {
+      throw new BadRequestException('Email or mobile number is required');
+    }
     return await this.authService.forgotPassword(data.email, data.mobile);
   }
 

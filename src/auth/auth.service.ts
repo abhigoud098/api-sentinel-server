@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { JwtPayload, UserType } from '@Common';
 import { SendCodeRequestType } from './dto';
@@ -50,7 +50,7 @@ export class AuthService {
         transport === OtpTransport.Email &&
         (await this.usersService.isEmailExist(target))
       ) {
-        throw new Error('Email already in use');
+        throw new ConflictException('Email already in use');
       }
       if (
         transport === OtpTransport.Mobile &&
