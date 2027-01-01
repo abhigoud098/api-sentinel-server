@@ -4,6 +4,7 @@ import { PrismaModule } from '../prisma';
 import { HttpCheckerModule } from '../http-checker';
 import { MonitorsModule } from '../monitors';
 import { IncidentsModule } from '../incidents/incidents.module';
+import { MailModule } from '../mail';
 import { ChecksController } from './checks.controller';
 import { ChecksService } from './checks.service';
 
@@ -14,6 +15,7 @@ import { ChecksService } from './checks.service';
     RedisModule,
     PrismaModule,
     IncidentsModule,
+    MailModule,
   ],
   controllers: [ChecksController],
   providers: [ChecksService],
