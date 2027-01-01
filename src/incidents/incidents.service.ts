@@ -27,7 +27,7 @@ export class IncidentsService {
       const resolvedAt = new Date(
         Math.max(checkedAt.getTime(), open.startedAt.getTime()),
       );
-      await tx.incident.update({
+      return tx.incident.update({
         where: { id: open.id },
         data: {
           status: IncidentStatus.RESOLVED,
@@ -38,7 +38,6 @@ export class IncidentsService {
           ),
         },
       });
-      return;
     }
 
     // A resumed monitor may still have an open incident despite a reset streak.
@@ -48,7 +47,7 @@ export class IncidentsService {
         data: { failureCount: { increment: 1 }, lastErrorType: errorType },
       });
     } else if (monitor.consecutiveFailures >= monitor.failureThreshold) {
-      await tx.incident.create({
+      return tx.incident.create({
         data: {
           monitorId,
           status: IncidentStatus.OPEN,

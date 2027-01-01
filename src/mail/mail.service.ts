@@ -76,7 +76,10 @@ export class MailService {
     );
   }
 
-  async send(mailPayload: SendMessagePayload): Promise<void> {
-    await this.mailQueue.add('send', mailPayload, this.queueConfig.options);
+  async send(mailPayload: SendMessagePayload, jobId?: string): Promise<void> {
+    await this.mailQueue.add('send', mailPayload, {
+      ...this.queueConfig.options,
+      ...(jobId && { jobId }),
+    });
   }
 }

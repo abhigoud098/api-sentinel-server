@@ -3,9 +3,16 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Monitor, MonitorStatus } from '../generated/prisma/client';
+import {
+  Incident,
+  IncidentStatus,
+  Monitor,
+  MonitorStatus,
+} from '../generated/prisma/client';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { ListMonitorsDto } from '../monitors/dto';
@@ -26,6 +33,7 @@ export class ChecksService {
     private readonly httpChecker: HttpCheckerService,
     private readonly redisService: RedisService,
     private readonly incidentsService: IncidentsService,
+    private readonly mailService: MailService,
   ) {}
 
   async runManualCheck(userId: number, monitorId: number) {
@@ -73,7 +81,7 @@ export class ChecksService {
     const now = new Date();
     const { id, url, method, expectedStatusMin, expectedStatusMax } = monitor;
 
-    return this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.monitor.updateMany({
         where: {
           id,
@@ -111,9 +119,47 @@ export class ChecksService {
       const check = await tx.monitorCheck.create({
         data: { monitorId: id, ...result, checkedAt: now },
       });
-      await this.incidentsService.recordCheck(tx, updated, check);
-      return { check, monitor: updated };
+      const transition = await this.incidentsService.recordCheck(
+        tx,
+        updated,
+        check,
+      );
+      return { check, monitor: updated, transition };
     });
+    if (!saved) return null;
+    if (saved.transition) {
+      await this.queueIncidentAlert(saved.monitor.userId, saved.transition);
+    }
+    return { check: saved.check, monitor: saved.monitor };
+  }
+
+  private async queueIncidentAlert(userId: number, incident: Incident) {
+    const { id, status, monitorId, durationSeconds } = incident;
+    try {
+      const owner = await this.prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { email: true },
+      });
+      const recovered = status === IncidentStatus.RESOLVED;
+      const subject = recovered ? 'API RECOVERED' : 'API DOWN';
+      // Use IDs only. Monitor names, URLs and errors may contain credentials.
+      const body = `<p>${subject} — Monitor #${monitorId}, incident #${id}</p>`;
+      await this.mailService.send(
+        {
+          to: owner.email,
+          subject,
+          mailBodyOrTemplate: recovered
+            ? `${body}<p>Downtime: ${durationSeconds} seconds</p>`
+            : body,
+        },
+        `incident-${id}-${status}`,
+      );
+    } catch {
+      Logger.error(
+        `Could not queue ${status} alert for incident #${id}`,
+        ChecksService.name,
+      );
+    }
   }
 
   async findAllChecks(
