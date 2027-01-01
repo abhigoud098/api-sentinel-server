@@ -13,7 +13,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
+      NODE_TYPE: master
+      NODE_ENV: test
+      APP_ENV: test
+      PORT: '3000'
       DATABASE_URL: postgresql://user:pass@localhost:5432/db
+      REDIS_URI: redis://127.0.0.1:6379
+      STORAGE_DIR: storage
       HUSKY: '0'
     steps:
       - uses: actions/checkout@v4
