@@ -120,7 +120,8 @@ async function create() {
     .set('Authorization', owner)
     .send({
       name: 'Orders',
-      url: 'https://example.org/orders',
+      // Public-format documentation address avoids external DNS. HTTP is mocked.
+      url: 'https://192.0.2.1/orders',
       failureThreshold: 2,
     })
     .expect(201);
@@ -318,4 +319,78 @@ it('rejects registration without a requested OTP and hides internal details', as
   expect(response.text).not.toContain(email);
   expect(response.body).not.toHaveProperty('accessToken');
   expect(await db.user.count({ where: { email } })).toBe(0);
+});
+
+it('returns defaults and preserves monitor details on list, detail and partial edits', async () => {
+  const id = await create();
+  const path = monitors + '/' + id;
+  const read = () => api().get(path).set('Authorization', owner).expect(200);
+  expect((await read()).body).toMatchObject({
+    environment: 'Production',
+    type: 'REST API',
+    tags: [],
+    description: null,
+  });
+  const details = {
+    environment: 'Testing',
+    type: 'GraphQL',
+    tags: Array(10).fill('x'.repeat(30)),
+    description: 'a'.repeat(200),
+  };
+  await api().patch(path).set('Authorization', owner).send(details).expect(200);
+  expect((await read()).body).toMatchObject(details);
+  const list = await api()
+    .get(monitors)
+    .set('Authorization', owner)
+    .expect(200);
+  expect(list.body).toContainEqual(expect.objectContaining({ id, ...details }));
+  const cleared = await api()
+    .patch(path)
+    .set('Authorization', owner)
+    .send({ description: null })
+    .expect(200);
+  expect(cleared.body).toMatchObject({ ...details, description: null });
+  const created = await api()
+    .post(monitors)
+    .set('Authorization', owner)
+    .send({ name: 'Docs', url: 'https://192.0.2.1', ...details })
+    .expect(201);
+  expect(created.body).toMatchObject(details);
+});
+
+it('validates details and blocks unsafe URLs on both create and update', async () => {
+  const id = await create();
+  const path = monitors + '/' + id;
+  for (const invalid of [
+    { environment: 'prod' },
+    { type: 'RPC' },
+    { tags: 'tag' },
+    { tags: [42] },
+    { tags: Array(11).fill('a') },
+    { tags: ['x'.repeat(31)] },
+    { description: 'x'.repeat(201) },
+    { description: 42 },
+    { url: 'http://localhost/path' },
+    { url: 'http://127.0.0.1' },
+    { url: 'http://10.1.2.3' },
+    { url: 'http://169.254.169.254' },
+    { url: 'http://[::1]' },
+  ]) {
+    const post = await api()
+      .post(monitors)
+      .set('Authorization', owner)
+      .send({ name: 'Invalid', url: 'https://192.0.2.1', ...invalid })
+      .expect(400);
+    const patch = await api()
+      .patch(path)
+      .set('Authorization', owner)
+      .send(invalid)
+      .expect(400);
+    if (invalid.url)
+      for (const response of [post, patch])
+        expect(response.body.message).toMatch(/public HTTP/);
+  }
+  expect((await db.monitor.findUniqueOrThrow({ where: { id } })).url).toBe(
+    'https://192.0.2.1/orders',
+  );
 });

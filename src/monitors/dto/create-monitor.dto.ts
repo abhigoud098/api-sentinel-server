@@ -1,4 +1,8 @@
 import {
+  ArrayMaxSize,
+  IsArray,
+  MaxLength,
+  IsOptional,
   IsIn,
   IsInt,
   IsString,
@@ -23,6 +27,26 @@ export class CreateMonitorDto {
     require_tld: false,
   })
   url: string;
+
+  @Optional()
+  @IsIn(['Production', 'Staging', 'Development', 'Testing'])
+  environment?: string;
+
+  @Optional()
+  @IsIn(['REST API', 'GraphQL', 'Website', 'Other'])
+  type?: string;
+
+  @Optional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  tags?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  description?: string | null;
 
   @Optional()
   @IsIn(['GET', 'HEAD'])
