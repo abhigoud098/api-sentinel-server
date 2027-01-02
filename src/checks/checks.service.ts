@@ -22,6 +22,7 @@ import {
 } from '../http-checker/http-checker.service';
 import { MonitorsService } from '../monitors/monitors.service';
 import { IncidentsService } from '../incidents/incidents.service';
+import { shouldSendIncidentAlert } from '../alert-settings/alert-settings.service';
 
 const MANUAL_CHECK_COOLDOWN_SECONDS = 10;
 
@@ -128,18 +129,37 @@ export class ChecksService {
     });
     if (!saved) return null;
     if (saved.transition) {
-      await this.queueIncidentAlert(saved.monitor.userId, saved.transition);
+      await this.queueIncidentAlert(saved.monitor, saved.transition);
     }
     return { check: saved.check, monitor: saved.monitor };
   }
 
-  private async queueIncidentAlert(userId: number, incident: Incident) {
+  private async queueIncidentAlert(monitor: Monitor, incident: Incident) {
+    if (!monitor.alertsEnabled) return;
     const { id, status, monitorId, durationSeconds } = incident;
     try {
       const owner = await this.prisma.user.findUniqueOrThrow({
-        where: { id: userId },
-        select: { email: true },
+        where: { id: monitor.userId },
+        select: {
+          email: true,
+          alertSettings: {
+            select: {
+              emailEnabled: true,
+              notifyOnDown: true,
+              notifyOnRecovery: true,
+            },
+          },
+        },
       });
+      if (
+        !shouldSendIncidentAlert(
+          monitor.alertsEnabled,
+          owner.alertSettings,
+          status,
+        )
+      ) {
+        return;
+      }
       const recovered = status === IncidentStatus.RESOLVED;
       const subject = recovered ? 'API RECOVERED' : 'API DOWN';
       // Use IDs only. Monitor names, URLs and errors may contain credentials.

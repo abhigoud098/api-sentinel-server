@@ -57,11 +57,17 @@ export type UserEdit = AdminEdit & {
   mobile?: string;
   country?: string;
 };
+export type AlertSettings = {
+  emailEnabled: boolean;
+  notifyOnDown: boolean;
+  notifyOnRecovery: boolean;
+};
 export type MonitorInput = {
   environment?: 'Production' | 'Staging' | 'Development' | 'Testing';
   type?: 'REST API' | 'GraphQL' | 'Website' | 'Other';
   tags?: string[];
   description?: string | null;
+  alertsEnabled?: boolean;
   name: string;
   url: string;
   method?: 'GET' | 'HEAD';
@@ -255,6 +261,9 @@ export function createApi(base = 'http://localhost:9001') {
       ),
     check: (id: number, checkId: number) =>
       call<Check>('GET', '/monitors/' + id + '/checks/' + checkId),
+    alertSettings: () => call<AlertSettings>('GET', '/alert-settings'),
+    editAlertSettings: (data: Partial<AlertSettings>) =>
+      call<AlertSettings>('PATCH', '/alert-settings', data),
     health: () =>
       call<{ status: 'ok'; timestamp: string; uptime: number }>(
         'GET',

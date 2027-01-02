@@ -64,8 +64,9 @@ model User {
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
   meta         UserMeta?
-  settings     UserSetting[]
-  monitors     Monitor[]
+  settings      UserSetting[]
+  monitors      Monitor[]
+  alertSettings UserAlertSetting?
 
   @@map("user")
 }
@@ -129,6 +130,7 @@ model Monitor {
   failureThreshold    Int            @default(3) @map("failure_threshold")
   consecutiveFailures Int            @default(0) @map("consecutive_failures")
   isActive            Boolean        @default(true) @map("is_active")
+  alertsEnabled       Boolean        @default(true) @map("alerts_enabled")
   status              MonitorStatus  @default(PENDING)
   lastCheckedAt       DateTime?      @map("last_checked_at")
   lastSuccessAt       DateTime?      @map("last_success_at")
@@ -209,6 +211,18 @@ model UserMeta {
   userId       Int     @unique() @map("user_id")
 
   @@map("user_meta")
+}
+
+model UserAlertSetting {
+  userId           Int      @id @map("user_id")
+  emailEnabled     Boolean  @default(true) @map("email_enabled")
+  notifyOnDown     Boolean  @default(true) @map("notify_on_down")
+  notifyOnRecovery Boolean  @default(true) @map("notify_on_recovery")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_alert_setting")
 }
 
 enum OtpTransport {

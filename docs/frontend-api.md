@@ -152,12 +152,14 @@ Only name and url are required on creation. The remaining fields below show the 
   "environment": "Staging",
   "type": "REST API",
   "tags": ["orders", "checkout"],
-  "description": "Order service health endpoint"
+  "description": "Order service health endpoint",
+  "alertsEnabled": true
 }
 ```
 
 - Name 1–100 characters. Use a public HTTP or HTTPS URL without credentials. POST and PATCH validate supplied URLs before saving. Localhost, private or restricted addresses and DNS failures return 400. Checks repeat validation. Method GET or HEAD. Send integers, omit unused fields, only description accepts null.
-- Monitor lists and details include all four fields below. They are optional on create. PATCH preserves omitted fields.
+- Monitor lists and details include `alertsEnabled` and all four fields below. They are optional on create. PATCH preserves omitted fields.
+  - alertsEnabled accepts a strict boolean (`true` or `false`, default `true`). Send `false` to mute email alerts for this monitor without pausing checks or incident tracking.
   - environment accepts Production (default), Staging, Development or Testing.
   - type accepts REST API (default), GraphQL, Website or Other.
   - tags defaults to an empty array. Supply up to 10 strings of up to 30 characters each. Send [] to clear.
@@ -197,6 +199,30 @@ GET /api/v1/incidents/:id returns an `events` array alongside `latestAnalysis`. 
 | RECOVERED    | Last, only after recovery at resolvedAt                       | checkId from resolvedByCheckId                 |
 
 Timestamps are UTC ISO strings. A check at the opening timestamp follows OPENED. Tied checks are ordered by ascending check ID. The triggering failure is included when available within the limit. Earlier failures leading up to the threshold can count toward failureCount without appearing in events. Status, latency, error type and the recovery check ID can be null. The list endpoint omits events.
+
+## Alert settings
+
+Use an active **user** session. Each user can view and update only their own email alert preferences.
+
+| Method and path             | Body                                                 | Success          |
+| --------------------------- | ---------------------------------------------------- | ---------------- |
+| GET /api/v1/alert-settings   | —                                                    | 200 AlertSettings |
+| PATCH /api/v1/alert-settings | Any subset of the three boolean fields below         | 200 AlertSettings |
+
+All three fields default to `true`. Only strict JSON booleans (`true` or `false`) are accepted; `null`, strings and numbers return 400.
+
+```json
+{
+  "emailEnabled": true,
+  "notifyOnDown": true,
+  "notifyOnRecovery": true
+}
+```
+
+- `emailEnabled`: master switch for incident email alerts. When `false`, no DOWN or RECOVERED emails are sent.
+- `notifyOnDown`: send email when an incident opens (monitor becomes DOWN).
+- `notifyOnRecovery`: send email when an incident resolves (monitor recovers).
+- Monitor-level `alertsEnabled` must also be `true` for that monitor's incident emails to send. Disabling any of these only stops emails — checks and incidents continue to be created and resolved normally.
 
 ## Service probes
 

@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
@@ -12,6 +13,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { StrictOptionalBoolean } from '../../alert-settings/dto/alert-settings.dto';
 
 // Optional means "may be omitted"; null is still rejected
 const Optional = () => ValidateIf((_, value) => value !== undefined);
@@ -81,4 +83,8 @@ export class CreateMonitorDto {
   @Min(1)
   @Max(10)
   failureThreshold?: number;
+
+  @ApiPropertyOptional({ type: Boolean, default: true })
+  @StrictOptionalBoolean()
+  alertsEnabled?: boolean;
 }
