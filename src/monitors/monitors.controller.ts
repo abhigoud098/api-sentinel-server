@@ -12,7 +12,20 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiOperation,
+  ApiOkResponse,
+  ApiNotFoundResponse,
+  ApiUnauthorizedResponse,
+  ApiBadRequestResponse,
+} from '@nestjs/swagger';
+import {
+  MonitorAnalyticsDto,
+  MonitorAnalyticsQueryDto,
+} from './dto/monitor-analytics.dto';
+import { MonitorAnalyticsService } from './monitor-analytics.service';
 import {
   AccessGuard,
   AuthenticatedRequest,
@@ -31,7 +44,10 @@ import { MonitorsService } from './monitors.service';
 @UseGuards(JwtAuthGuard, AccessGuard, RolesGuard)
 @Controller('monitors')
 export class MonitorsController extends BaseController {
-  constructor(private readonly monitors: MonitorsService) {
+  constructor(
+    private readonly monitors: MonitorsService,
+    private readonly analytics: MonitorAnalyticsService,
+  ) {
     super();
   }
 
@@ -54,6 +70,23 @@ export class MonitorsController extends BaseController {
   ) {
     const ctx = this.getContext(req);
     return this.monitors.findOne(ctx.user.id, id);
+  }
+
+  @Get(':id/analytics')
+  @ApiOperation({
+    summary:
+      'Get uptime, latency and chart data for your monitor over a rolling window',
+  })
+  @ApiOkResponse({ type: MonitorAnalyticsDto })
+  @ApiBadRequestResponse({ description: 'Invalid monitor ID or range' })
+  @ApiUnauthorizedResponse({ description: 'Authentication required' })
+  @ApiNotFoundResponse({ description: 'Monitor not found' })
+  getAnalytics(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: MonitorAnalyticsQueryDto,
+  ) {
+    return this.analytics.get(this.getContext(req).user.id, id, query.range);
   }
 
   @Patch(':id')
