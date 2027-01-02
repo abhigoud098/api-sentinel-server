@@ -19,6 +19,7 @@ import {
 } from '@Common';
 import { IncidentParamsDto, ListIncidentsDto } from './dto/list-incidents.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
+import { IncidentDetailDto } from './dto/incident-detail.dto';
 import { IncidentQueryService } from './incident-query.service';
 
 @ApiTags('Incidents')
@@ -44,7 +45,7 @@ export class IncidentsController extends BaseController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get one of your incidents' })
-  @ApiOkResponse({ type: IncidentResponseDto })
+  @ApiOkResponse({ type: IncidentDetailDto })
   @ApiNotFoundResponse({ description: 'Incident not found' })
   findOne(
     @Req() req: AuthenticatedRequest,

@@ -37,9 +37,27 @@ export class IncidentQueryService {
   async findOne(userId: number, id: number) {
     const incident = await this.prisma.incident.findFirst({
       where: { id, monitor: { userId } },
-      select: incidentFields,
+      select: {
+        ...incidentFields,
+        analyses: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            summary: true,
+            severity: true,
+            possibleCauses: true,
+            investigationSteps: true,
+            errorMessage: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
+      },
     });
     if (!incident) throw new NotFoundException('Incident not found');
-    return incident;
+    const { analyses, ...detail } = incident;
+    return { ...detail, latestAnalysis: analyses[0] ?? null };
   }
 }

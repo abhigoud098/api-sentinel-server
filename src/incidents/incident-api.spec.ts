@@ -13,6 +13,8 @@ import { PrismaService } from '../prisma';
 import { IncidentStatus } from '../generated/prisma/client';
 import { IncidentQueryService } from './incident-query.service';
 import { IncidentsModule } from './incidents.module';
+import { AnalysisController } from './ai/analysis.controller';
+import { AnalysisService } from './ai/analysis.service';
 
 const fields = {
   id: true,
@@ -59,17 +61,30 @@ describe('IncidentQueryService ownership', () => {
     );
     expect(findFirst).toHaveBeenCalledWith({
       where: { id: 19, monitor: { userId: 7 } },
-      select: fields,
+      select: {
+        ...fields,
+        analyses: expect.objectContaining({
+          take: 1,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        }),
+      },
     });
   });
 });
 
 describe('Incident HTTP routes', () => {
   let app: INestApplication;
+  const analyses = {
+    request: jest
+      .fn()
+      .mockResolvedValue({ id: 5, incidentId: 19, status: 'PENDING' }),
+  };
   const row = { id: 19, monitorId: 42, status: 'OPEN' };
   const incident = {
     findFirst: jest.fn(({ where }) =>
-      where.monitor.userId === 7 && where.id === 19 ? row : null,
+      where.monitor.userId === 7 && where.id === 19
+        ? { ...row, analyses: [] }
+        : null,
     ),
     findMany: jest.fn(({ where }) => (where.monitor.userId === 7 ? [row] : [])),
   };
@@ -77,6 +92,8 @@ describe('Incident HTTP routes', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [IncidentsModule],
+      controllers: [AnalysisController],
+      providers: [{ provide: AnalysisService, useValue: analyses }],
     })
       .overrideProvider(PrismaService)
       .useValue({ incident })
@@ -109,11 +126,24 @@ describe('Incident HTTP routes', () => {
     await app.close();
   });
 
+  it('authenticates analysis requests and uses the session owner', async () => {
+    await request(app.getHttpServer())
+      .post('/incidents/19/analyze')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/incidents/19/analyze')
+      .set('Authorization', '7')
+      .send({ userId: 8 })
+      .expect(202, { id: 5, incidentId: 19, status: 'PENDING' });
+    expect(analyses.request).toHaveBeenCalledWith(7, 19);
+    expect(analyses.request).toHaveBeenCalledTimes(1);
+  });
+
   it('returns the owner record and rejects another user even with a spoofed userId', async () => {
     await request(app.getHttpServer())
       .get('/incidents/19')
       .set('Authorization', '7')
-      .expect(200, row);
+      .expect(200, { ...row, latestAnalysis: null });
     await request(app.getHttpServer())
       .get('/incidents/19?userId=7')
       .set('Authorization', '8')
@@ -166,6 +196,9 @@ describe('Incident HTTP routes', () => {
     );
     expect(paths['/incidents/{id}'].get?.parameters).toContainEqual(
       expect.objectContaining({ name: 'id', in: 'path' }),
+    );
+    expect(paths['/incidents/{id}/analyze'].post?.responses).toHaveProperty(
+      '202',
     );
   });
 });
