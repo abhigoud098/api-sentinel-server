@@ -1,3 +1,7 @@
+import {
+  IncidentEventDto,
+  TIMELINE_CHECK_LIMIT,
+} from './dto/incident-detail.dto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma';
 import { ListIncidentsDto } from './dto/list-incidents.dto';
@@ -58,6 +62,53 @@ export class IncidentQueryService {
     });
     if (!incident) throw new NotFoundException('Incident not found');
     const { analyses, ...detail } = incident;
-    return { ...detail, latestAnalysis: analyses[0] ?? null };
+    const { monitorId, startedAt, resolvedAt, resolvedByCheckId } = detail;
+    const failures = await this.prisma.monitorCheck.findMany({
+      where: {
+        monitorId,
+        monitor: { userId },
+        success: false,
+        checkedAt: { gte: startedAt, lte: resolvedAt ?? new Date() },
+        // Exclude failures from a later incident in the same millisecond.
+        ...(resolvedByCheckId !== null && resolvedAt
+          ? {
+              OR: [
+                { checkedAt: { lt: resolvedAt } },
+                { id: { lt: resolvedByCheckId } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        checkedAt: true,
+        statusCode: true,
+        responseTimeMs: true,
+        errorType: true,
+      },
+      orderBy: [{ checkedAt: 'desc' }, { id: 'desc' }],
+      take: TIMELINE_CHECK_LIMIT,
+    });
+    const events: IncidentEventDto[] = [
+      { type: 'OPENED', timestamp: startedAt },
+    ];
+    for (const check of failures.reverse()) {
+      events.push({
+        type: 'CHECK_FAILED',
+        timestamp: check.checkedAt,
+        checkId: check.id,
+        statusCode: check.statusCode,
+        responseTimeMs: check.responseTimeMs,
+        errorType: check.errorType,
+      });
+    }
+    if (resolvedAt) {
+      events.push({
+        type: 'RECOVERED',
+        timestamp: resolvedAt,
+        checkId: resolvedByCheckId,
+      });
+    }
+    return { ...detail, latestAnalysis: analyses[0] ?? null, events };
   }
 }

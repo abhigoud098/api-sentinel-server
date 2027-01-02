@@ -117,14 +117,26 @@ describe('analysis requests', () => {
   });
 
   it('returns only latestAnalysis in the detail response', async () => {
-    const findFirst = jest
-      .fn()
-      .mockResolvedValue({ id: 7, analyses: [pending] });
+    const startedAt = new Date();
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 7,
+      monitorId: 42,
+      startedAt,
+      resolvedAt: null,
+      resolvedByCheckId: null,
+      analyses: [pending],
+    });
     const service = new IncidentQueryService({
       incident: { findFirst },
+      monitorCheck: { findMany: jest.fn().mockResolvedValue([]) },
     } as never);
     await expect(service.findOne(9, 7)).resolves.toEqual({
       id: 7,
+      monitorId: 42,
+      startedAt,
+      resolvedAt: null,
+      resolvedByCheckId: null,
+      events: [{ type: 'OPENED', timestamp: startedAt }],
       latestAnalysis: pending,
     });
   });
