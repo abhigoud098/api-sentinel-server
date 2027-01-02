@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiTags,
   ApiOperation,
   ApiOkResponse,
@@ -36,7 +37,7 @@ import {
   UserType,
 } from '@Common';
 import { CreateMonitorDto, ListMonitorsDto, UpdateMonitorDto } from './dto';
-import { MonitorsService } from './monitors.service';
+import { MAX_MONITORS_PER_USER, MonitorsService } from './monitors.service';
 
 @ApiTags('Monitors')
 @ApiBearerAuth()
@@ -52,6 +53,9 @@ export class MonitorsController extends BaseController {
   }
 
   @Post()
+  @ApiConflictResponse({
+    description: `The user already has ${MAX_MONITORS_PER_USER} monitors, including paused monitors.`,
+  })
   create(@Req() req: AuthenticatedRequest, @Body() dto: CreateMonitorDto) {
     const ctx = this.getContext(req);
     return this.monitors.create(ctx.user.id, dto);
