@@ -33,3 +33,5 @@ jobs:
       - run: npm run lint -- --no-fix
       - run: npm run build
       - run: npm test -- --all --ci --runInBand
+      - name: Run integration and security tests with disposable PostgreSQL and Redis
+        run: npm run test:integration
