@@ -137,7 +137,8 @@ export function createApi(base = 'http://localhost:9001') {
     }
     const form = body instanceof FormData;
     if (body && !form) headers.set('Content-Type', 'application/json');
-    const response = await fetch(origin + path, {
+    const prefix = path === '/health' || path === '/ready' ? '' : '/api/v1';
+    const response = await fetch(origin + prefix + path, {
       method,
       headers,
       credentials: 'omit',
@@ -229,9 +230,9 @@ export function createApi(base = 'http://localhost:9001') {
       call<Monitor>('POST', '/monitors', data),
     editMonitor: (id: number, data: Partial<MonitorInput>) =>
       call<Monitor>('PATCH', '/monitors/' + id, data),
-    pause: (id: number) => call<Monitor>('PATCH', '/monitors/' + id + '/pause'),
+    pause: (id: number) => call<Monitor>('POST', '/monitors/' + id + '/pause'),
     resume: (id: number) =>
-      call<Monitor>('PATCH', '/monitors/' + id + '/resume'),
+      call<Monitor>('POST', '/monitors/' + id + '/resume'),
     deleteMonitor: (id: number) => call<void>('DELETE', '/monitors/' + id),
     checkNow: (id: number) =>
       call<{ monitor: Monitor; check: Check }>(

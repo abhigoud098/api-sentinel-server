@@ -1,3 +1,4 @@
+import { AUTH_PATH } from '../../api-paths';
 import { Inject, UnprocessableEntityException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ConfigType } from '@nestjs/config';
@@ -18,7 +19,10 @@ export class GoogleStrategy extends PassportStrategy(Strategy, GOOGLE_OAUTH) {
       clientID: config.oauth.clientId as string,
       clientSecret: config.oauth.secret as string,
       scope: config.oauth.scope,
-      callbackURL: `${appConfig.serverUrl}/auth/google/callback`,
+      callbackURL:
+        (appConfig.serverUrl ?? '').replace(/\/+$/, '') +
+        AUTH_PATH +
+        '/google/callback',
     });
   }
 

@@ -1,3 +1,4 @@
+import { configureApiRoutes } from '../api-paths';
 import { CacheModule } from '@nestjs/cache-manager';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -20,6 +21,7 @@ describe('GET /health', () => {
       .useValue({})
       .compile();
     const app = moduleRef.createNestApplication();
+    configureApiRoutes(app);
     const probe = jest.spyOn(app.get(HealthService), 'getLiveness');
     try {
       await app.init();

@@ -99,7 +99,8 @@ export class MonitorsController extends BaseController {
     return this.monitors.update(ctx.user.id, id, dto);
   }
 
-  @Patch(':id/pause')
+  @Post(':id/pause')
+  @HttpCode(200)
   pause(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseIntPipe) id: number,
@@ -108,7 +109,8 @@ export class MonitorsController extends BaseController {
     return this.monitors.setActive(ctx.user.id, id, false);
   }
 
-  @Patch(':id/resume')
+  @Post(':id/resume')
+  @HttpCode(200)
   resume(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseIntPipe) id: number,

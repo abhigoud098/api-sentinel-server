@@ -1,3 +1,4 @@
+import { AUTH_PATH } from './api-paths';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { DISABLE_CACHE_KEY } from '@Common';
@@ -11,7 +12,7 @@ export class AppCacheInterceptor extends CacheInterceptor {
       if (
         request.user ||
         request.headers?.['x-sentinel-session'] ||
-        request.url.startsWith('/auth/')
+        request.url.toLowerCase().startsWith(AUTH_PATH + '/')
       )
         return undefined;
       const { method, url, user } = request;

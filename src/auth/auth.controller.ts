@@ -1,3 +1,4 @@
+import { API_PATH } from '../api-paths';
 import { BrowserSessions } from './browser-sessions.service';
 import { StrictRateLimit } from '../rate-limit.guard';
 import { browserRequest } from '../common/browser-session';
@@ -66,6 +67,7 @@ export class AuthController extends BaseController {
   private getCookieOptions(options?: CookieOptions) {
     const isProduction = this.utilsService.isProduction();
     return {
+      path: options?.path ?? API_PATH,
       expires: options?.expires,
       domain:
         options?.domain !== undefined ? options.domain : this.appConfig.domain,
@@ -242,6 +244,7 @@ export class AuthController extends BaseController {
   ) {
     if (browserRequest(res.req)) return this.sessions.end(res);
     const ctx = this.getContext(req);
+    this.removeCookie(res, this.getAuthCookie(ctx.user.type), { path: '/' });
     this.removeCookie(res, this.getAuthCookie(ctx.user.type));
     return { status: 'success' };
   }

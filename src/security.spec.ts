@@ -38,7 +38,7 @@ describe('auth errors', () => {
 });
 
 describe('rate limiting', () => {
-  function setup(handler: object, path = '/auth/login') {
+  function setup(handler: object, path = '/api/v1/auth/login') {
     const client = { status: 'ready', eval: jest.fn().mockResolvedValue(-1) };
     const guard = new RateLimitGuard({ client } as never, new Reflector());
     const setHeader = jest.fn();
@@ -79,7 +79,7 @@ describe('rate limiting', () => {
   it('shares a general limit across other routes and hides Redis errors', async () => {
     const { client, run } = setup(
       AuthController.prototype.resetPassword,
-      '/auth/reset-password',
+      '/api/v1/auth/reset-password',
     );
     await run();
     expect(client.eval).toHaveBeenCalledWith(

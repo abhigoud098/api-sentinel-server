@@ -46,7 +46,8 @@ export class AnalysisController extends BaseController {
   @HttpCode(202)
   @ApiOperation({
     summary: 'Request or retry incident analysis',
-    description: 'Read latestAnalysis on GET /incidents/{id} for the result.',
+    description:
+      'Read latestAnalysis on GET /api/v1/incidents/{id} for the result.',
   })
   @ApiAcceptedResponse({
     schema: {

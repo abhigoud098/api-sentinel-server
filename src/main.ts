@@ -20,6 +20,7 @@ import {
   UtilsService,
 } from '@Common';
 import { appConfigFactory } from '@Config';
+import { configureApiRoutes } from './api-paths';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 import { MetricsService } from './metrics';
@@ -31,6 +32,7 @@ async function bootstrap() {
     logger: process.env.NODE_TYPE === NodeType.Master ? undefined : false,
   });
 
+  configureApiRoutes(app);
   const configService = app.get(ConfigService<EnvironmentVariables, true>);
   const utilsService = app.get(UtilsService);
   const appConfig = app.get<ConfigType<typeof appConfigFactory>>(
