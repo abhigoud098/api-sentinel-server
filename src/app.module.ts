@@ -18,6 +18,7 @@ import { MonitorsModule } from './monitors';
 import { MonitoringModule } from './monitors/monitoring.module';
 import { ChecksModule } from './checks';
 import { HealthModule } from './health';
+import { AnalysisModule } from './incidents/ai/analysis.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { HealthModule } from './health';
     ChecksModule,
     MonitoringModule,
     HealthModule,
+    AnalysisModule,
   ],
   controllers: [AppController],
   providers: [
