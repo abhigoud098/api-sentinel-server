@@ -1,12 +1,14 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MonitorStatus } from '../generated/prisma/client';
+import { MonitorStatus, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMonitorDto, ListMonitorsDto, UpdateMonitorDto } from './dto';
 
+export const MAX_MONITORS_PER_USER = 20;
 const DEFAULT_RANGE = { expectedStatusMin: 200, expectedStatusMax: 299 };
 
 @Injectable()
@@ -16,9 +18,27 @@ export class MonitorsService {
   create(userId: number, dto: CreateMonitorDto) {
     const data = { ...DEFAULT_RANGE, ...dto };
     this.assertRange(data.expectedStatusMin, data.expectedStatusMax);
-    return this.prisma.monitor.create({
-      data: { ...data, userId, nextCheckAt: new Date() },
-    });
+    return this.prisma.$transaction(
+      async (tx) => {
+        // Serialize creates per owner, even when the user has no monitors yet.
+        const owners = await tx.$queryRaw<{ id: number }[]>`
+          SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE
+        `;
+        if (!owners.length) throw new NotFoundException('User not found');
+
+        const count = await tx.monitor.count({ where: { userId } });
+        if (count >= MAX_MONITORS_PER_USER) {
+          throw new ConflictException(
+            `Monitor limit reached. You can have at most ${MAX_MONITORS_PER_USER} monitors, including paused monitors.`,
+          );
+        }
+        return tx.monitor.create({
+          data: { ...data, userId, nextCheckAt: new Date() },
+        });
+      },
+      // After waiting for the lock, count must see the previous commit.
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
 
   findAll(userId: number, { page, limit }: ListMonitorsDto) {
