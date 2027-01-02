@@ -37,7 +37,24 @@ export class ReadinessController {
   })
   @ApiServiceUnavailableResponse({
     description: 'A required dependency is unavailable or timed out.',
-    schema: readinessSchema('not_ready'),
+    schema: {
+      ...readinessSchema('not_ready'),
+      required: [
+        'status',
+        'timestamp',
+        'statusCode',
+        'code',
+        'message',
+        'requestId',
+      ],
+      properties: {
+        ...readinessSchema('not_ready').properties,
+        statusCode: { type: 'integer', example: 503 },
+        code: { type: 'string', example: 'SERVICE_UNAVAILABLE' },
+        message: { type: 'string', example: 'Service Unavailable' },
+        requestId: { type: 'string', format: 'uuid' },
+      },
+    },
   })
   async getReadiness() {
     const { status, timestamp } = await this.readiness.getReadiness();

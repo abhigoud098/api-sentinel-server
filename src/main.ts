@@ -22,6 +22,7 @@ import {
 import { appConfigFactory } from '@Config';
 import { configureApiRoutes } from './api-paths';
 import { AppModule } from './app.module';
+import { requestLogging, REQUEST_ID_HEADER } from './http-response';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 import { MetricsService } from './metrics';
 
@@ -40,6 +41,7 @@ async function bootstrap() {
   );
 
   if (utilsService.isMaster() || cluster.isWorker) {
+    app.use(requestLogging(logger));
     app.useBodyParser('json', { limit: appConfig.httpPayloadMaxSize });
     app.useBodyParser('urlencoded', {
       limit: appConfig.httpPayloadMaxSize,
@@ -73,6 +75,7 @@ async function bootstrap() {
             ...origins,
           ],
       credentials: true,
+      exposedHeaders: [REQUEST_ID_HEADER],
     });
     app.use(cookieParser());
     app.use(
