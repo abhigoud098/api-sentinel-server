@@ -169,12 +169,24 @@ const httpStatus = check.statusCode ?? 'No response';
 
 These routes require an active user session. Use the paths directly if a helper is missing from the example client.
 
-| Method and path                    | Parameters                                         | Response                              |
-| ---------------------------------- | -------------------------------------------------- | ------------------------------------- |
-| GET /api/v1/monitors/:id/analytics | `range=24h` (default), `7d` or `30d`               | 200 uptime, latency and chart buckets |
-| GET /api/v1/incidents              | Optional `page`, `limit`, `status` and `monitorId` | 200 incidents, newest first           |
-| GET /api/v1/incidents/:id          | None                                               | 200 incident with latestAnalysis      |
-| POST /api/v1/incidents/:id/analyze | No body                                            | 202 analysis queued                   |
+| Method and path                    | Parameters                                         | Response                                    |
+| ---------------------------------- | -------------------------------------------------- | ------------------------------------------- |
+| GET /api/v1/monitors/:id/analytics | `range=24h` (default), `7d` or `30d`               | 200 uptime, latency and chart buckets       |
+| GET /api/v1/incidents              | Optional `page`, `limit`, `status` and `monitorId` | 200 incidents, newest first                 |
+| GET /api/v1/incidents/:id          | None                                               | 200 incident with latestAnalysis and events |
+| POST /api/v1/incidents/:id/analyze | No body                                            | 202 analysis queued                         |
+
+### Incident timeline
+
+GET /api/v1/incidents/:id returns an `events` array alongside `latestAnalysis`. Render it in the supplied order. Missing incidents and incidents owned by another user both return HTTP 404.
+
+| Event type   | When it appears                                               | Fields beyond type and timestamp               |
+| ------------ | ------------------------------------------------------------- | ---------------------------------------------- |
+| OPENED       | Always first, at startedAt                                    | None                                           |
+| CHECK_FAILED | Up to the latest 50 failed checks since opening, oldest first | checkId, statusCode, responseTimeMs, errorType |
+| RECOVERED    | Last, only after recovery at resolvedAt                       | checkId from resolvedByCheckId                 |
+
+Timestamps are UTC ISO strings. A check at the opening timestamp follows OPENED. Tied checks are ordered by ascending check ID. The triggering failure is included when available within the limit. Earlier failures leading up to the threshold can count toward failureCount without appearing in events. Status, latency, error type and the recovery check ID can be null. The list endpoint omits events.
 
 ## Service probes
 
