@@ -58,6 +58,10 @@ export type UserEdit = AdminEdit & {
   country?: string;
 };
 export type MonitorInput = {
+  environment?: 'Production' | 'Staging' | 'Development' | 'Testing';
+  type?: 'REST API' | 'GraphQL' | 'Website' | 'Other';
+  tags?: string[];
+  description?: string | null;
   name: string;
   url: string;
   method?: 'GET' | 'HEAD';
@@ -113,6 +117,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public body: unknown,
+    public retryAfter: string | null = null,
   ) {
     super('API request failed (' + status + ')');
   }
@@ -158,7 +163,11 @@ export function createApi(base = 'http://localhost:9001') {
         headers.get('Authorization') === 'Bearer ' + session.accessToken
       )
         clearSession();
-      throw new ApiError(response.status, data);
+      throw new ApiError(
+        response.status,
+        data,
+        response.headers.get('Retry-After'),
+      );
     }
     return data as T;
   }

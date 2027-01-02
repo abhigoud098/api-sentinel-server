@@ -117,6 +117,10 @@ model Monitor {
   userId              Int            @map("user_id")
   name                String
   url                 String
+  environment         String         @default("Production")
+  type                String         @default("REST API")
+  tags                String[]       @default([])
+  description         String?        @db.VarChar(200)
   method              String         @default("GET")
   intervalSeconds     Int            @default(300) @map("interval_seconds")
   timeoutMs           Int            @default(5000) @map("timeout_ms")

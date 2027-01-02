@@ -14,7 +14,14 @@ describe('monitor limit per user', () => {
       },
     };
     const prisma = { $transaction: jest.fn((run) => run(tx)) };
-    return { service: new MonitorsService(prisma as never), prisma, tx };
+    return {
+      service: new MonitorsService(
+        prisma as never,
+        { resolveSafeTarget: jest.fn().mockResolvedValue({}) } as never,
+      ),
+      prisma,
+      tx,
+    };
   }
 
   it('locks the owner before counting and allows the last available slot', async () => {

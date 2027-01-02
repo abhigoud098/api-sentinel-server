@@ -1,4 +1,8 @@
 import {
+  BlockedUrlError,
+  UrlGuardService,
+} from '../http-checker/url-guard.service';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -13,11 +17,15 @@ const DEFAULT_RANGE = { expectedStatusMin: 200, expectedStatusMax: 299 };
 
 @Injectable()
 export class MonitorsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly urlGuard: UrlGuardService,
+  ) {}
 
-  create(userId: number, dto: CreateMonitorDto) {
+  async create(userId: number, dto: CreateMonitorDto) {
     const data = { ...DEFAULT_RANGE, ...dto };
     this.assertRange(data.expectedStatusMin, data.expectedStatusMax);
+    await this.validateUrl(dto.url);
     return this.prisma.$transaction(
       async (tx) => {
         // Serialize creates per owner, even when the user has no monitors yet.
@@ -64,6 +72,7 @@ export class MonitorsService {
       dto.expectedStatusMin ?? current.expectedStatusMin,
       dto.expectedStatusMax ?? current.expectedStatusMax,
     );
+    if (dto.url !== undefined) await this.validateUrl(dto.url);
     const targetChanged =
       (dto.url !== undefined && dto.url !== current.url) ||
       (dto.method !== undefined && dto.method !== current.method);
@@ -86,6 +95,18 @@ export class MonitorsService {
   async remove(userId: number, id: number) {
     await this.findOne(userId, id);
     await this.prisma.monitor.delete({ where: { id } });
+  }
+
+  private async validateUrl(url: string) {
+    try {
+      await this.urlGuard.resolveSafeTarget(url, 5000);
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof BlockedUrlError
+          ? 'Use a public HTTP or HTTPS URL without credentials. Localhost, private and restricted addresses are blocked.'
+          : 'Could not resolve the monitor hostname. Check the URL and try again.',
+      );
+    }
   }
 
   private freshState() {

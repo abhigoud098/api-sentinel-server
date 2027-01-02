@@ -148,11 +148,21 @@ Only name and url are required on creation. The remaining fields below show the 
   "timeoutMs": 5000,
   "expectedStatusMin": 200,
   "expectedStatusMax": 299,
-  "failureThreshold": 3
+  "failureThreshold": 3,
+  "environment": "Staging",
+  "type": "REST API",
+  "tags": ["orders", "checkout"],
+  "description": "Order service health endpoint"
 }
 ```
 
-- Name 1–100 characters. Use a public HTTP or HTTPS URL without credentials. Local/private targets can be blocked at check time. Method GET or HEAD. Send integers, omit unused fields, never send null for monitor edits.
+- Name 1–100 characters. Use a public HTTP or HTTPS URL without credentials. POST and PATCH validate supplied URLs before saving. Localhost, private or restricted addresses and DNS failures return 400. Checks repeat validation. Method GET or HEAD. Send integers, omit unused fields, only description accepts null.
+- Monitor lists and details include all four fields below. They are optional on create. PATCH preserves omitted fields.
+  - environment accepts Production (default), Staging, Development or Testing.
+  - type accepts REST API (default), GraphQL, Website or Other.
+  - tags defaults to an empty array. Supply up to 10 strings of up to 30 characters each. Send [] to clear.
+  - description accepts up to 200 characters. It defaults to null. Send null to clear.
+- Browser clients can read X-Request-Id and Retry-After when present. ApiError.retryAfter contains the raw header or null.
 - Interval 60–86400 seconds, timeout 1000–10000 milliseconds, threshold 1–10. Expected status bounds 100–599 inclusive, minimum ≤ maximum including when editing just one bound.
 - Both lists use page ≥ 1 and limit 1–100, default 20. They return arrays without total counts. Offer Next when a full page arrives. Checks are newest first.
 - Show Paused when isActive is false. Otherwise use PENDING, UP or DOWN. A single failed check may leave a monitor UP until the threshold is reached. Resuming or changing the target resets state to PENDING. Confirm deletion because it cascades to related history.
