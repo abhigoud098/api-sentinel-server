@@ -1,3 +1,4 @@
+import { errorBody, requestLogging } from '../http-response';
 import cluster from 'node:cluster';
 import { Server } from 'node:http';
 import { hrtime } from 'node:process';
@@ -82,33 +83,26 @@ export class MetricsService
   private bootstrap() {
     const app = express();
     const path = '/metrics';
+    app.use(requestLogging(this.logger));
 
     app.get(path, async (req, res) => {
       try {
         if (!this.registry) {
-          res.status(500).send('Metrics service not initialized');
+          res.status(500).json(errorBody(res, 500));
           return;
         }
 
+        const metrics = await this.getAll();
         res.setHeader('Content-Type', this.registry.contentType);
-        res.send(await this.getAll());
-      } catch (err) {
-        this.logger.error('Error occurred while collecting metrics', {
-          cause:
-            err instanceof Error
-              ? {
-                  message: err.message,
-                  name: err.name,
-                  stack: err.stack,
-                  cause: err.cause,
-                }
-              : err,
-        });
-
-        res.status(500).send('Unexpected error occurred');
+        res.send(metrics);
+      } catch {
+        res.status(500).json(errorBody(res, 500));
       }
     });
 
+    app.use((_req, res) => {
+      res.status(404).json(errorBody(res, 404));
+    });
     const host = '0.0.0.0';
     const port = this.configService.get('METRICS_PORT') || 8080;
 

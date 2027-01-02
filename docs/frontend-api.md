@@ -199,6 +199,17 @@ Both take no body and disable caching. Uptime is API process uptime in seconds. 
 
 ## Error and cache handling
 
+Every API error includes `statusCode`, `code`, `message` and `requestId`. The code is a stable HTTP status name such as `BAD_REQUEST` or `CONFLICT`. Use the matching `X-Request-Id` response header to correlate requests with server logs. Successful responses also include this header.
+
+```json
+{
+  "statusCode": 500,
+  "code": "INTERNAL_SERVER_ERROR",
+  "message": "Internal server error",
+  "requestId": "d68f31c9-5e85-44d2-8c4d-922ca5998d6e"
+}
+```
+
 - Check response.ok. Accept 200, 201, 202 and 204. Never assume every successful response contains JSON. ApiError exposes status and body. Network failures have no HTTP status.
 - 400 validation errors may contain a message array. 401 on login means sign-in failed. On protected routes clear expired sessions. 403 means the role lacks access. 404 means missing or inaccessible data. 409 means a paused or changed monitor. 422 indicates invalid registration codes. 429 means wait before retrying. For 5xx show a generic message. Some business errors currently arrive as 500. Do not display raw exception details.
 - Authenticated and browser-session requests bypass the server response cache. Clear frontend state on logout or account changes.

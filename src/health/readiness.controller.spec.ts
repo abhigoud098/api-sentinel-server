@@ -51,11 +51,17 @@ describe('GET /ready', () => {
   );
 
   async function expectReady(ready: boolean) {
-    const { body } = await request(app.getHttpServer())
+    const { body, headers } = await request(app.getHttpServer())
       .get('/ready')
       .expect(ready ? 200 : 503)
       .expect('Cache-Control', 'no-store');
     expect(body).toStrictEqual({
+      ...(!ready && {
+        statusCode: 503,
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Service Unavailable',
+        requestId: headers['x-request-id'],
+      }),
       status: ready ? 'ready' : 'not_ready',
       timestamp: new Date(body.timestamp).toISOString(),
     });
