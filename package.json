@@ -19,6 +19,7 @@
     "lint-staged": "lint-staged",
     "commitlint": "commitlint",
     "test": "jest --detectOpenHandles --onlyChanged",
+    "test:integration": "ts-node --transpile-only test/run-integration.ts",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
