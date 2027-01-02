@@ -1,3 +1,4 @@
+import { configureApiRoutes } from '../api-paths';
 import {
   ExecutionContext,
   INestApplication,
@@ -11,6 +12,7 @@ import { AccessGuard, JwtAuthGuard, UserType } from '@Common';
 import { PrismaService } from '../prisma';
 import { MonitorAnalyticsService } from './monitor-analytics.service';
 import { MonitorsModule } from './monitors.module';
+import { MonitorsService } from './monitors.service';
 
 const summary = {
   bucket: null,
@@ -140,11 +142,14 @@ describe('Monitor analytics', () => {
   );
 });
 
-describe('GET /monitors/:id/analytics', () => {
+describe('GET /api/v1/monitors/:id/analytics', () => {
   let app: INestApplication;
   const query = jest.fn();
+  const setActive = jest.fn().mockResolvedValue({ id: 7 });
   beforeAll(async () => {
     const ref = await Test.createTestingModule({ imports: [MonitorsModule] })
+      .overrideProvider(MonitorsService)
+      .useValue({ setActive })
       .overrideProvider(PrismaService)
       .useValue({ $queryRaw: query })
       .overrideGuard(JwtAuthGuard)
@@ -163,6 +168,7 @@ describe('GET /monitors/:id/analytics', () => {
       .useValue({ canActivate: () => true })
       .compile();
     app = ref.createNestApplication();
+    configureApiRoutes(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -179,10 +185,30 @@ describe('GET /monitors/:id/analytics', () => {
     await app.close();
   });
 
+  it.each([
+    ['pause', false],
+    ['resume', true],
+  ] as const)('uses POST for %s', async (action, active) => {
+    const url = '/api/v1/monitors/7/' + action;
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', '9')
+      .expect(200);
+    expect(setActive).toHaveBeenLastCalledWith(9, 7, active);
+    await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', '9')
+      .expect(404);
+    await request(app.getHttpServer())
+      .post('/monitors/7/' + action)
+      .set('Authorization', '9')
+      .expect(404);
+  });
+
   it('returns 404 for another user and scopes the SQL to the authenticated owner', async () => {
     query.mockResolvedValue([]);
     await request(app.getHttpServer())
-      .get('/monitors/7/analytics?userId=9')
+      .get('/api/v1/monitors/7/analytics?userId=9')
       .set('Authorization', '10')
       .expect(404);
     const [sql, ...params] = query.mock.calls[0];
@@ -199,7 +225,7 @@ describe('GET /monitors/:id/analytics', () => {
     async (suffix, range, count, hours) => {
       query.mockResolvedValue([{ bucket: null, ...empty }]);
       const { body } = await request(app.getHttpServer())
-        .get('/monitors/7/analytics' + suffix)
+        .get('/api/v1/monitors/7/analytics' + suffix)
         .set('Authorization', '9')
         .expect(200);
       expect(body).toMatchObject({
@@ -220,14 +246,16 @@ describe('GET /monitors/:id/analytics', () => {
 
   it('rejects an invalid range before querying', async () => {
     await request(app.getHttpServer())
-      .get('/monitors/7/analytics?range=90d')
+      .get('/api/v1/monitors/7/analytics?range=90d')
       .set('Authorization', '9')
       .expect(400);
     expect(query).not.toHaveBeenCalled();
   });
 
   it('requires login', async () => {
-    await request(app.getHttpServer()).get('/monitors/7/analytics').expect(401);
+    await request(app.getHttpServer())
+      .get('/api/v1/monitors/7/analytics')
+      .expect(401);
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -236,7 +264,7 @@ describe('GET /monitors/:id/analytics', () => {
       openapi: '3.0.0',
       info: { title: 'Test', version: '1' },
     });
-    const operation = paths['/monitors/{id}/analytics'].get;
+    const operation = paths['/api/v1/monitors/{id}/analytics'].get;
     expect(operation?.parameters).toContainEqual(
       expect.objectContaining({ name: 'range', in: 'query' }),
     );

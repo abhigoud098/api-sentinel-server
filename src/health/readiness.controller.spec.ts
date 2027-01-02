@@ -1,3 +1,4 @@
+import { configureApiRoutes } from '../api-paths';
 import { CacheModule } from '@nestjs/cache-manager';
 import { INestApplication } from '@nestjs/common';
 import { APP_INTERCEPTOR, HttpAdapterHost } from '@nestjs/core';
@@ -27,6 +28,7 @@ describe('GET /ready', () => {
       .useValue({ client })
       .compile();
     app = moduleRef.createNestApplication();
+    configureApiRoutes(app);
     app.useGlobalFilters(new AllExceptionsFilter(app.get(HttpAdapterHost)));
     await app.init();
   });
@@ -40,6 +42,13 @@ describe('GET /ready', () => {
   afterAll(async () => {
     await app.close();
   });
+
+  it.each(['/api/v1/health', '/api/v1/ready'])(
+    'keeps probes outside the API prefix (%s)',
+    async (path) => {
+      await request(app.getHttpServer()).get(path).expect(404);
+    },
+  );
 
   async function expectReady(ready: boolean) {
     const { body } = await request(app.getHttpServer())

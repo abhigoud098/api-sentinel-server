@@ -1,3 +1,4 @@
+import { configureApiRoutes } from '../api-paths';
 import {
   ExecutionContext,
   INestApplication,
@@ -113,6 +114,7 @@ describe('Incident HTTP routes', () => {
       .useValue({ canActivate: () => true })
       .compile();
     app = moduleRef.createNestApplication();
+    configureApiRoutes(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -128,10 +130,10 @@ describe('Incident HTTP routes', () => {
 
   it('authenticates analysis requests and uses the session owner', async () => {
     await request(app.getHttpServer())
-      .post('/incidents/19/analyze')
+      .post('/api/v1/incidents/19/analyze')
       .expect(401);
     await request(app.getHttpServer())
-      .post('/incidents/19/analyze')
+      .post('/api/v1/incidents/19/analyze')
       .set('Authorization', '7')
       .send({ userId: 8 })
       .expect(202, { id: 5, incidentId: 19, status: 'PENDING' });
@@ -141,15 +143,15 @@ describe('Incident HTTP routes', () => {
 
   it('returns the owner record and rejects another user even with a spoofed userId', async () => {
     await request(app.getHttpServer())
-      .get('/incidents/19')
+      .get('/api/v1/incidents/19')
       .set('Authorization', '7')
       .expect(200, { ...row, latestAnalysis: null });
     await request(app.getHttpServer())
-      .get('/incidents/19?userId=7')
+      .get('/api/v1/incidents/19?userId=7')
       .set('Authorization', '8')
       .expect(404);
     await request(app.getHttpServer())
-      .get('/incidents?monitorId=42&userId=7')
+      .get('/api/v1/incidents?monitorId=42&userId=7')
       .set('Authorization', '8')
       .expect(200, []);
     expect(incident.findMany).toHaveBeenCalledWith(
@@ -162,7 +164,7 @@ describe('Incident HTTP routes', () => {
     );
   });
 
-  it.each(['/incidents', '/incidents/19'])(
+  it.each(['/api/v1/incidents', '/api/v1/incidents/19'])(
     'requires authentication at %s',
     async (path) => {
       await request(app.getHttpServer()).get(path).expect(401);
@@ -177,7 +179,7 @@ describe('Incident HTTP routes', () => {
     '/invalid',
   ])('rejects invalid input %s', async (suffix) => {
     await request(app.getHttpServer())
-      .get('/incidents' + suffix)
+      .get('/api/v1/incidents' + suffix)
       .set('Authorization', '7')
       .expect(400);
   });
@@ -187,18 +189,18 @@ describe('Incident HTTP routes', () => {
       openapi: '3.0.0',
       info: { title: 'Tests', version: '1' },
     });
-    expect(paths['/incidents'].get?.parameters).toEqual(
+    expect(paths['/api/v1/incidents'].get?.parameters).toEqual(
       expect.arrayContaining(
         ['page', 'limit', 'monitorId', 'status'].map((name) =>
           expect.objectContaining({ name, in: 'query' }),
         ),
       ),
     );
-    expect(paths['/incidents/{id}'].get?.parameters).toContainEqual(
+    expect(paths['/api/v1/incidents/{id}'].get?.parameters).toContainEqual(
       expect.objectContaining({ name: 'id', in: 'path' }),
     );
-    expect(paths['/incidents/{id}/analyze'].post?.responses).toHaveProperty(
-      '202',
-    );
+    expect(
+      paths['/api/v1/incidents/{id}/analyze'].post?.responses,
+    ).toHaveProperty('202');
   });
 });

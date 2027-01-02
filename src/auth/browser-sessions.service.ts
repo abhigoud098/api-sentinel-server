@@ -1,3 +1,4 @@
+import { API_PATH, AUTH_PATH } from '../api-paths';
 import {
   Injectable,
   UnauthorizedException,
@@ -24,7 +25,7 @@ export class BrowserSessions {
     private readonly redis: RedisService,
     private readonly jwt: JwtService,
   ) {}
-  private options(req: Request, path = '/'): CookieOptions {
+  private options(req: Request, path = API_PATH): CookieOptions {
     return {
       httpOnly: true,
       secure:
@@ -51,7 +52,7 @@ export class BrowserSessions {
       maxAge: Math.min(remaining, accessLifetime * 1000),
     });
     res.cookie('refreshToken', refresh, {
-      ...this.options(res.req, '/auth'),
+      ...this.options(res.req, AUTH_PATH),
       maxAge: remaining,
     });
     return {
@@ -122,9 +123,13 @@ export class BrowserSessions {
     const req = res.req;
     if (!browserRequest(req)) throw new ForbiddenException();
     res.set('Cache-Control', 'no-store');
+    // Remove cookies issued before the API prefix was introduced.
+    res.clearCookie('session', this.options(req, '/'));
+    res.clearCookie('authToken', this.options(req, '/'));
+    res.clearCookie('refreshToken', this.options(req, '/auth'));
     res.clearCookie('session', this.options(req));
     res.clearCookie('authToken', this.options(req));
-    res.clearCookie('refreshToken', this.options(req, '/auth'));
+    res.clearCookie('refreshToken', this.options(req, AUTH_PATH));
     const sid = req.cookies?.session;
     if (typeof sid === 'string' && /^[a-f0-9]{64}$/.test(sid))
       await this.redis.client.del(sessionKey(sid));
